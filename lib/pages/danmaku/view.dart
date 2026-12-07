@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/grpc/bilibili/community/service/dm/v1.pb.dart';
 import 'package:PiliPlus/pages/danmaku/controller.dart';
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
@@ -179,7 +180,8 @@ class _PlDanmakuState extends State<PlDanmaku> {
         opacity: playerController.enableShowDanmaku.value
             ? playerController.danmakuOpacity.value
             : 0,
-        duration: const Duration(milliseconds: 100),
+        duration: AppMotion.duration(AppMotion.quick, context),
+        curve: AppMotion.curve(AppMotion.fluidCurve, context),
         child: DanmakuScreen<DanmakuExtra>(
           createdController: (e) {
             playerController.danmakuController = _controller = e;

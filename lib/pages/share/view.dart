@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/route_transitions.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/self_sized_horizontal_list.dart';
@@ -178,7 +179,9 @@ class _SharePanelState extends State<SharePanel> {
                     _focusNode.unfocus();
                     final UserModel? userModel = await Navigator.of(context)
                         .push(
-                          GetPageRoute(page: () => const ContactPage()),
+                          SemanticGetPageRoute(
+                            page: () => const ContactPage(),
+                          ),
                         );
                     if (userModel != null) {
                       _userList

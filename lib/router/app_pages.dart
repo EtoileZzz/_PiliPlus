@@ -69,9 +69,68 @@ import 'package:PiliPlus/pages/video/view.dart';
 import 'package:PiliPlus/pages/webview/view.dart';
 import 'package:PiliPlus/pages/whisper/view.dart';
 import 'package:PiliPlus/pages/whisper_detail/view.dart';
+import 'package:PiliPlus/common/motion/route_transitions.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart' show Route, RouteSettings;
 
 class Routes {
+  static AppRouteTransitionType transitionOf(String? name) {
+    final path = name?.split('?').first;
+    return switch (path) {
+      '/videoV' ||
+      '/liveRoom' ||
+      '/liveRoom2' ||
+      '/dynamicDetail' ||
+      '/opus' ||
+      '/articlePage' ||
+      '/matchInfo' ||
+      '/musicDetail' => AppRouteTransitionType.media,
+      '/search' ||
+      '/searchResult' ||
+      '/searchTrending' ||
+      '/followSearch' ||
+      '/memberSearch' ||
+      '/favSearch' ||
+      '/historySearch' ||
+      '/laterSearch' ||
+      '/settingsSearch' ||
+      '/msgSearch' => AppRouteTransitionType.search,
+      '/loginPage' ||
+      '/createDyn' ||
+      '/createFav' ||
+      '/createVote' ||
+      '/editProfile' => AppRouteTransitionType.modalSheet,
+      _ => AppRouteTransitionType.parallax,
+    };
+  }
+
+  static Route<dynamic> onGenerateRoute(RouteSettings settings) {
+    final redirect = PageRedirect(
+      settings: settings,
+      unknownRoute: getPages.first,
+    );
+    while (redirect.needRecheck()) {}
+    final r = (redirect.isUnknown ? redirect.unknownRoute : redirect.route)!;
+    final effectiveSettings = redirect.isUnknown
+        ? RouteSettings(name: r.name, arguments: settings.arguments)
+        : redirect.settings;
+    return SemanticGetPageRoute<dynamic>(
+      page: r.page,
+      parameter: r.parameters,
+      maintainState: r.maintainState,
+      routeName: r.name,
+      settings: effectiveSettings,
+      binding: r.binding,
+      bindings: r.bindings,
+      middlewares: r.middlewares,
+      transitionType: transitionOf(r.name),
+    );
+  }
+
+  static List<Route<dynamic>> onGenerateInitialRoutes(String initialRoute) {
+    return [onGenerateRoute(RouteSettings(name: initialRoute))];
+  }
+
   static final List<GetPage<dynamic>> getPages = [
     GetPage(name: '/', page: () => const MainApp()),
     // 首页(推荐)

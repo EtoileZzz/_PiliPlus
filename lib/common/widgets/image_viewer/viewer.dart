@@ -17,6 +17,7 @@
 
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart'
     show touchSlopH;
 import 'package:PiliPlus/common/widgets/gesture/image_horizontal_drag_gesture_recognizer.dart';
@@ -116,7 +117,10 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
   late Offset _positionFrom, _positionTo;
 
   void _listener() {
-    final t = Curves.easeOut.transform(_animationController.value);
+    final t = AppMotion.curve(
+      AppMotion.fluidCurve,
+      mounted ? context : null,
+    ).transform(_animationController.value);
     _scale = t.lerp(_scaleFrom, _scaleTo);
     _position = Offset.lerp(_positionFrom, _positionTo, t)!;
     setState(() {});
@@ -152,7 +156,7 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
 
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 300),
+      duration: AppMotion.duration(AppMotion.standard),
     )..addListener(_listener);
 
     _doubleTapGestureRecognizer = widget.doubleTapGestureRecognizer;

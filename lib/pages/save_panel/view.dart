@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -49,10 +50,14 @@ class SavePanel extends StatefulWidget {
         pageBuilder: (context, animation, secondaryAnimation) {
           return SavePanel(upMid: upMid, item: item);
         },
-        transitionDuration: const Duration(milliseconds: 255),
+        transitionDuration: AppMotion.duration(AppMotion.medium),
         transitionBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(
-            opacity: animation.drive(CurveTween(curve: Curves.easeInOut)),
+            opacity: animation.drive(
+              CurveTween(
+                curve: AppMotion.curve(AppMotion.fluidCurve, context),
+              ),
+            ),
             child: child,
           );
         },
@@ -407,9 +412,9 @@ class _SavePanelState extends State<SavePanel> {
                   borderRadius: const .all(.circular(12)),
                 ),
                 child: AnimatedSize(
-                  curve: Curves.easeInOut,
+                  curve: AppMotion.curve(AppMotion.expandCurve, context),
                   alignment: .topCenter,
-                  duration: const Duration(milliseconds: 255),
+                  duration: AppMotion.duration(AppMotion.standard, context),
                   child: Column(
                     mainAxisSize: .min,
                     crossAxisAlignment: .start,

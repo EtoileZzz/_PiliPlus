@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,7 +9,7 @@ Future<bool> showConfirmDialog({
   // @Deprecated('use `bool result = await showConfirmDialog()` instead')
   VoidCallback? onConfirm,
 }) async {
-  return await showDialog<bool>(
+  return await showFluidDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: title,
@@ -60,7 +61,7 @@ void showPgcFollowDialog({
   required int followStatus,
   required ValueChanged<int> onUpdateStatus,
 }) {
-  showDialog(
+  showFluidDialog(
     context: context,
     builder: (context) => SimpleDialog(
       clipBehavior: Clip.hardEdge,

@@ -1,6 +1,9 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/motion/app_dialog.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
+import 'package:PiliPlus/common/motion/motion_speed_mode.dart';
 import 'package:PiliPlus/common/widgets/color_palette.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
@@ -122,8 +125,16 @@ List<SettingsModel> get styleSettings => [
   NormalModel(
     title: '页面过渡动画',
     leading: const Icon(Icons.animation),
-    getSubtitle: () => '当前：${Pref.pageTransition.name}',
+    getSubtitle: () => Pref.useSemanticTransition
+        ? '当前：流体语义（推荐）'
+        : '当前：${Pref.pageTransition.name}',
     onTap: _showTransitionDialog,
+  ),
+  NormalModel(
+    title: '动效强度与速度',
+    leading: const Icon(Icons.motion_photos_on_outlined),
+    getSubtitle: () => '当前：${Pref.motionSpeedMode.desc}',
+    onTap: _showMotionSpeedDialog,
   ),
   const SwitchModel(
     title: '优化平板导航栏',
@@ -441,7 +452,7 @@ void _showQualityDialog({
   required int initValue,
   required ValueChanged<int> onChanged,
 }) {
-  showDialog<double>(
+  showFluidDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
       value: initValue.toDouble(),
@@ -472,7 +483,7 @@ void _showUiScaleDialog(
     text: uiScale.toStringAsFixed(2),
   );
 
-  showDialog(
+  showFluidDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('界面缩放'),
@@ -594,7 +605,7 @@ void _showSpringDialog(BuildContext context, _) {
     springDescription[2] = damping.toString();
   }
 
-  showDialog(
+  showFluidDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Row(
@@ -696,17 +707,46 @@ Future<void> _showTransitionDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<Transition>(
+  final res = await showFluidDialog<int>(
     context: context,
-    builder: (context) => SelectDialog<Transition>(
+    builder: (context) => SelectDialog<int>(
       title: '页面过渡动画',
-      value: Pref.pageTransition,
-      values: Transition.values.map((e) => (e, e.name)).toList(),
+      value: Pref.useSemanticTransition ? -1 : Pref.pageTransition.index,
+      values: [
+        (-1, '流体语义（推荐）'),
+        ...Transition.values.map((e) => (e.index, e.name)),
+      ],
     ),
   );
   if (res != null) {
-    Get.rootController.defaultTransition = res;
-    await GStorage.setting.put(SettingBoxKey.pageTransition, res.index);
+    if (res == -1) {
+      await GStorage.setting.put(SettingBoxKey.useSemanticTransition, true);
+    } else {
+      final transition = Transition.values[res];
+      Get.rootController.defaultTransition = transition;
+      await GStorage.setting.put(SettingBoxKey.useSemanticTransition, false);
+      await GStorage.setting.put(SettingBoxKey.pageTransition, transition.index);
+    }
+    setState();
+  }
+}
+
+Future<void> _showMotionSpeedDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final res = await showFluidDialog<MotionSpeedMode>(
+    context: context,
+    builder: (context) => SelectDialog<MotionSpeedMode>(
+      title: '动效强度与速度',
+      value: Pref.motionSpeedMode,
+      values: MotionSpeedMode.values.map((e) => (e, e.desc)).toList(),
+    ),
+  );
+  if (res != null) {
+    AppMotion.setSpeedMode(res);
+    await GStorage.setting.put(SettingBoxKey.motionSpeedMode, res.index);
+    Get.forceAppUpdate();
     setState();
   }
 }
@@ -715,7 +755,7 @@ Future<void> _showCardWidthDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<(double, double)>(
+  final res = await showFluidDialog<(double, double)>(
     context: context,
     builder: (context) => DualSliderDialog(
       title: const Text('列表最大列宽度（默认240dp）'),
@@ -763,7 +803,7 @@ Future<void> _showMsgUnReadDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<Set<MsgUnReadType>>(
+  final res = await showFluidDialog<Set<MsgUnReadType>>(
     context: context,
     builder: (context) => MultiSelectDialog<MsgUnReadType>(
       title: '消息未读类型',
@@ -790,7 +830,7 @@ void _showReduceColorDialog(
   VoidCallback setState,
 ) {
   final reduceLuxColor = Pref.reduceLuxColor;
-  showDialog(
+  showFluidDialog(
     context: context,
     builder: (context) => AlertDialog(
       clipBehavior: Clip.hardEdge,
@@ -840,7 +880,7 @@ Future<void> _showToastDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<double>(
+  final res = await showFluidDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
       title: const Text('Toast不透明度'),
@@ -923,7 +963,7 @@ Future<void> _showMineTabsDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<List<MineTabType>>(
+  final res = await showFluidDialog<List<MineTabType>>(
     context: context,
     builder: (context) => OrderedMultiSelectDialog<MineTabType>(
       title: const Text('我的页卡片'),
@@ -945,7 +985,7 @@ Future<void> _showMemberTabDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<MemberTabType>(
+  final res = await showFluidDialog<MemberTabType>(
     context: context,
     builder: (context) => SelectDialog<MemberTabType>(
       title: '用户页默认展示TAB',

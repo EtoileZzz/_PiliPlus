@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -116,6 +117,70 @@ class NetworkImgLayer extends StatelessWidget {
           color: reduce ? reduceLuxColor : null,
         ),
       ),
+    );
+  }
+}
+
+class _FluidImageReveal extends StatefulWidget {
+  const _FluidImageReveal({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_FluidImageReveal> createState() => _FluidImageRevealState();
+}
+
+class _FluidImageRevealState extends State<_FluidImageReveal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  CurvedAnimation? _curved;
+  bool _initialized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller.duration = AppMotion.duration(AppMotion.quick, context);
+    _curved?.dispose();
+    _curved = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotion.curve(AppMotion.enterCurve, context),
+    );
+    if (!_initialized) {
+      _initialized = true;
+      if (AppMotion.isDisabled(context)) {
+        _controller.value = 1.0;
+      } else {
+        _controller.forward(from: 0.0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _curved?.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppMotion.isDisabled(context)) {
+      return widget.child;
+    }
+    final curved = _curved!;
+    final result = FadeTransition(opacity: curved, child: widget.child);
+    if (AppMotion.isReduced(context)) {
+      return result;
+    }
+    return ScaleTransition(
+      scale: Tween<double>(begin: 1.03, end: 1.0).animate(curved),
+      child: result,
     );
   }
 }

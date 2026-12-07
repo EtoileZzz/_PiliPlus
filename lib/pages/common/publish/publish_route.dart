@@ -1,4 +1,4 @@
-import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:material_ui/material_ui.dart';
 
 class PublishRoute<T> extends PopupRoute<T> {
@@ -11,10 +11,7 @@ class PublishRoute<T> extends PopupRoute<T> {
     this._transitionBuilder,
     super.settings,
   }) : transitionDuration =
-           transitionDuration ??
-           (PlatformUtils.isDesktop
-               ? const Duration(milliseconds: 400)
-               : const Duration(milliseconds: 500));
+           transitionDuration ?? AppMotion.duration(AppMotion.medium);
 
   final RoutePageBuilder pageBuilder;
 
@@ -29,6 +26,9 @@ class PublishRoute<T> extends PopupRoute<T> {
 
   @override
   final Duration transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration => AppMotion.duration(AppMotion.quick);
 
   final RouteTransitionsBuilder? _transitionBuilder;
 
@@ -52,15 +52,24 @@ class PublishRoute<T> extends PopupRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (AppMotion.isDisabled(context)) {
+      return child;
+    }
     if (_transitionBuilder != null) {
       return _transitionBuilder(context, animation, secondaryAnimation, child);
+    }
+    if (AppMotion.isReduced(context)) {
+      return FadeTransition(
+        opacity: animation.drive(CurveTween(curve: AppMotion.standardCurve)),
+        child: child,
+      );
     }
     return SlideTransition(
       position: animation.drive(
         Tween<Offset>(
           begin: const Offset(0.0, 1.0),
           end: Offset.zero,
-        ),
+        ).chain(CurveTween(curve: AppMotion.fluidCurve)),
       ),
       child: child,
     );

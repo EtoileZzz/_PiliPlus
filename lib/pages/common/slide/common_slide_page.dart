@@ -6,6 +6,9 @@ import 'package:flutter/gestures.dart' show HorizontalDragGestureRecognizer;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
+import 'package:flutter/physics.dart' show SpringSimulation;
+
 abstract class CommonSlidePage extends StatefulWidget {
   const CommonSlidePage({super.key, this.enableSlide = true});
 
@@ -49,7 +52,7 @@ mixin CommonSlideMixin<T extends CommonSlidePage> on State<T>, TickerProvider {
     if (enableSlide) {
       _animController = AnimationController(
         vsync: this,
-        reverseDuration: const Duration(milliseconds: 500),
+        reverseDuration: AppMotion.duration(AppMotion.standard),
       );
       _slideDragGestureRecognizer =
           SlideDragGestureRecognizer(
@@ -66,7 +69,7 @@ mixin CommonSlideMixin<T extends CommonSlidePage> on State<T>, TickerProvider {
             ..onStart = _onDragStart
             ..onUpdate = _onDragUpdate
             ..onEnd = _onDragEnd
-            ..onCancel = _onDragEnd;
+            ..onCancel = _onDragCancel;
     }
   }
 
@@ -89,10 +92,17 @@ mixin CommonSlideMixin<T extends CommonSlidePage> on State<T>, TickerProvider {
           return AnimatedBuilder(
             animation: _animController,
             builder: (context, child) {
-              return Align(
-                alignment: AlignmentDirectional.topStart,
-                heightFactor: 1 - _animController.value,
-                child: child,
+              final t = _animController.value.clamp(0.0, 1.0);
+              if (t == 0.0) {
+                return child!;
+              }
+              final dx = (_isRTL ? -1.0 : 1.0) * t * _maxWidth;
+              return Transform.translate(
+                offset: Offset(dx, 0),
+                child: Opacity(
+                  opacity: (1.0 - 0.35 * t).clamp(0.0, 1.0),
+                  child: child,
+                ),
               );
             },
             child: buildPage(),
@@ -107,19 +117,49 @@ mixin CommonSlideMixin<T extends CommonSlidePage> on State<T>, TickerProvider {
 
   Widget buildList() => throw UnimplementedError();
 
-  void _onDragEnd([_]) {
+  void _rebound(double velocityPx) {
+    if (AppMotion.isDisabled(context)) {
+      _animController.value = 0.0;
+      return;
+    }
+    final normalizedVelocity = _maxWidth > 0
+        ? (velocityPx / _maxWidth).clamp(-8.0, 8.0)
+        : 0.0;
+    final sim = SpringSimulation(
+      AppMotion.sheetSpring,
+      _animController.value,
+      0.0,
+      normalizedVelocity,
+    );
+    _animController.animateWith(sim);
+  }
+
+  void _onDragEnd(DragEndDetails details) {
     if (_downDx == null) return;
     final dx = _downDx!;
-    if (_animController.value * _maxWidth + (_isRTL ? (_maxWidth - dx) : dx) >=
-        100) {
+    _downDx = null;
+    final rawVel = details.velocity.pixelsPerSecond.dx;
+    final directionalVel = _isRTL ? -rawVel : rawVel;
+    final draggedDistance =
+        _animController.value * _maxWidth + (_isRTL ? (_maxWidth - dx) : dx);
+
+    if (directionalVel > 650.0 ||
+        _animController.value > 0.32 ||
+        draggedDistance >= 100) {
       Get.back();
     } else {
-      _animController.reverse();
+      _rebound(-directionalVel);
     }
+  }
+
+  void _onDragCancel() {
+    if (_downDx == null) return;
     _downDx = null;
+    _rebound(0.0);
   }
 
   void _onDragStart(DragStartDetails details) {
+    _animController.stop();
     _downDx = details.localPosition.dx;
   }
 

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
+import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 class BackwardSeekIndicator extends StatefulWidget {
@@ -48,42 +50,50 @@ class BackwardSeekIndicatorState extends State<BackwardSeekIndicator> {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        splashColor: const Color(0x44767676),
-        onTap: increment,
-        child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                Color(0x88767676),
-                Color(0x00767676),
-              ],
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
+    return FluidFadeIn(
+      duration: AppMotion.instant,
+      beginOffset: const Offset(-0.06, 0),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          splashColor: const Color(0x44767676),
+          onTap: increment,
+          child: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Color(0x88767676),
+                  Color(0x00767676),
+                ],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+              ),
             ),
-          ),
-          alignment: Alignment.center,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.fast_rewind,
-                size: 24.0,
-                color: Colors.white,
+            alignment: Alignment.center,
+            child: FluidIconPop(
+              triggerKey: duration.inSeconds,
+              peakScale: 1.18,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.fast_rewind,
+                    size: 24.0,
+                    color: Colors.white,
+                  ),
+                  const SizedBox(height: 8.0),
+                  Text(
+                    '快退${duration.inSeconds}秒',
+                    style: const TextStyle(
+                      fontSize: 12.0,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8.0),
-              Text(
-                '快退${duration.inSeconds}秒',
-                style: const TextStyle(
-                  fontSize: 12.0,
-                  color: Colors.white,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

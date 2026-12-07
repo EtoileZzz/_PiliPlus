@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
@@ -103,10 +104,13 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
               ),
             // 番剧分集
             if (item.hasEpisodes)
-              EpisodePanel(
-                pgcController: introController,
-                showEpisodes: widget.showEpisodes,
-                onChangeEpisode: introController.onChangeEpisode,
+              FluidAnimatedSwitcher(
+                child: EpisodePanel(
+                  key: ValueKey(item.seasonId),
+                  pgcController: introController,
+                  showEpisodes: widget.showEpisodes,
+                  onChangeEpisode: introController.onChangeEpisode,
+                ),
               ),
           ],
           if (item.hasSections)

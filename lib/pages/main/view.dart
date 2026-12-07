@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
+import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/floating_navigation_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
@@ -221,8 +223,8 @@ class _MainAppState extends PopScopeState<MainApp>
         if (_mainController.showBottomBar case final showBottomBar?) {
           return Obx(
             () => AnimatedSlide(
-              curve: Curves.easeInOutCubicEmphasized,
-              duration: const Duration(milliseconds: 500),
+              curve: AppMotion.curve(AppMotion.fluidCurve, context),
+              duration: AppMotion.duration(AppMotion.medium, context),
               offset: Offset(0, showBottomBar.value ? 0 : 1),
               child: bottomNav,
             ),
@@ -325,10 +327,12 @@ class _MainAppState extends PopScopeState<MainApp>
         children: _mainController.navigationBars.map((i) => i.page).toList(),
       );
     } else {
-      child = PageView(
-        controller: _mainController.controller,
-        physics: const NeverScrollableScrollPhysics(),
-        children: _mainController.navigationBars.map((i) => i.page).toList(),
+      final pages = _mainController.navigationBars.map((i) => i.page).toList();
+      child = Obx(
+        () => FluidIndexedStack(
+          index: _mainController.selectedIndex.value,
+          children: pages,
+        ),
       );
     }
 

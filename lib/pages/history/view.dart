@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:PiliPlus/common/widgets/appbar/appbar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -205,32 +206,44 @@ class _HistoryPageState extends State<HistoryPage>
   );
 
   Widget _buildBody(LoadingState<List<HistoryItemModel>?> loadingState) {
-    return switch (loadingState) {
-      Loading() => gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    _historyController.onLoadMore();
-                  }
-                  final item = response[index];
-                  return HistoryItem(
-                    item: item,
-                    ctr: _historyController,
-                    onDelete: (kid, business) =>
-                        _historyController.delHistory(item),
-                  );
-                },
-                itemCount: response.length,
-              )
-            : HttpError(onReload: _historyController.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: _historyController.onReload,
-      ),
+    final stateKey = switch (loadingState) {
+      Loading() => const ValueKey('loading'),
+      Success(:final response) => ValueKey(identityHashCode(response)),
+      Error() => const ValueKey('error'),
     };
+    return SliverFluidFadeIn(
+      stateKey: stateKey,
+      sliver: switch (loadingState) {
+        Loading() => gridSkeleton,
+        Success(:final response) =>
+          response != null && response.isNotEmpty
+              ? SliverGrid.builder(
+                  gridDelegate: gridDelegate,
+                  itemBuilder: (context, index) {
+                    if (index == response.length - 1) {
+                      _historyController.onLoadMore();
+                    }
+                    final item = response[index];
+                    return FluidStaggerItem(
+                      index: index,
+                      generation: identityHashCode(response),
+                      child: HistoryItem(
+                        item: item,
+                        ctr: _historyController,
+                        onDelete: (kid, business) =>
+                            _historyController.delHistory(item),
+                      ),
+                    );
+                  },
+                  itemCount: response.length,
+                )
+              : HttpError(onReload: _historyController.onReload),
+        Error(:final errMsg) => HttpError(
+          errMsg: errMsg,
+          onReload: _historyController.onReload,
+        ),
+      },
+    );
   }
 
   PreferredSizeWidget? get _buildPauseTip {

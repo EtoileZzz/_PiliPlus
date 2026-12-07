@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,20 +50,36 @@ class AppBarAni extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SlideTransition(
-      position: controller.drive(isTop ? _topPos : _bottomPos),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: isTop ? _topDecoration : _bottomDecoration,
-        ),
-        child: removeSafeArea
-            ? child
-            : ViewSafeArea(
-                left: isFullScreen,
-                right: isFullScreen,
-                child: child,
-              ),
+    final content = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: isTop ? _topDecoration : _bottomDecoration,
       ),
+      child: removeSafeArea
+          ? child
+          : ViewSafeArea(
+              left: isFullScreen,
+              right: isFullScreen,
+              child: child,
+            ),
+    );
+    if (AppMotion.isDisabled(context)) {
+      return controller.value > 0.5 ? content : const SizedBox.shrink();
+    }
+    final faded = FadeTransition(
+      opacity: controller.drive(
+        CurveTween(curve: AppMotion.curve(AppMotion.enterCurve, context)),
+      ),
+      child: content,
+    );
+    if (AppMotion.isReduced(context)) {
+      return faded;
+    }
+    final curve = AppMotion.curve(AppMotion.fluidCurve, context);
+    return SlideTransition(
+      position: controller.drive(
+        (isTop ? _topPos : _bottomPos).chain(CurveTween(curve: curve)),
+      ),
+      child: faded,
     );
   }
 }

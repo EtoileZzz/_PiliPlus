@@ -4,11 +4,13 @@ import 'package:flutter/rendering.dart'
     show ClipRectLayer, LayerHandle, PipelineOwner, RenderProxyBox;
 import 'package:material_ui/material_ui.dart';
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
+
 class AnimatedMultiHeight extends StatefulWidget {
   const AnimatedMultiHeight({
     super.key,
     required Widget this.child,
-    this.curve = Curves.linear,
+    this.curve = AppMotion.expandCurve,
     required this.duration,
     this.reverseDuration,
     this.clipBehavior = .hardEdge,
@@ -48,7 +50,7 @@ class _AnimatedMultiHeightState extends State<AnimatedMultiHeight>
 class _AnimatedMultiHeight extends SingleChildRenderObjectWidget {
   const _AnimatedMultiHeight({
     super.child,
-    this.curve = Curves.linear,
+    this.curve = AppMotion.expandCurve,
     required this.duration,
     this.reverseDuration,
     required this.vsync,
@@ -99,7 +101,7 @@ class RenderAnimatedMultiHeight extends RenderProxyBox {
     required TickerProvider vsync,
     required Duration duration,
     Duration? reverseDuration,
-    this._curve = Curves.linear,
+    this._curve = AppMotion.expandCurve,
     this._clipBehavior = .hardEdge,
     this._onEnd,
     required this._expand,
@@ -212,9 +214,12 @@ class RenderAnimatedMultiHeight extends RenderProxyBox {
       if (_heights!.to != to) {
         _heights = (from: size.height, to: to);
       }
+      final activeCurve = (!_expand && curve == AppMotion.expandCurve)
+          ? AppMotion.collapseCurve
+          : curve;
       animatedSize = Size(
         childSize.width,
-        curve.transform(_controller.value).lerp(_heights!.from, _heights!.to),
+        activeCurve.transform(_controller.value).lerp(_heights!.from, _heights!.to),
       );
     } else {
       animatedSize = childSize;

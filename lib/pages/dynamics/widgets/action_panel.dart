@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/motion/app_dialog.dart';
+import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/dynamics_repost/view.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
@@ -34,7 +36,7 @@ class ActionPanel extends StatelessWidget {
           child: Builder(
             builder: (context) {
               return TextButton.icon(
-                onPressed: () => showModalBottomSheet(
+                onPressed: () => showFluidBottomSheet(
                   context: context,
                   isScrollControlled: true,
                   useSafeArea: true,
@@ -117,12 +119,14 @@ class ActionPanel extends StatelessWidget {
                     }
                   },
                 ),
-                icon: likeIcon,
+                icon: FluidIconPop(
+                  active: like.status ?? false,
+                  child: likeIcon,
+                ),
                 style: btnStyle,
-                label: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 400),
-                  transitionBuilder: (child, animation) =>
-                      ScaleTransition(scale: animation, child: child),
+                label: FluidAnimatedSwitcher(
+                  enableScale: true,
+                  beginScale: 0.88,
                   child: Text(
                     like.count != null ? NumUtils.numFormat(like.count) : '点赞',
                     key: ValueKey<int?>(like.count),

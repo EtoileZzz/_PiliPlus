@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -120,31 +121,59 @@ class _HotPageState extends State<HotPage>
     );
   }
 
+  final Set<Object> _dismissingItems = {};
+
   Widget _buildBody(LoadingState<List<HotVideoItemModel>?> loadingState) {
-    return switch (loadingState) {
-      Loading() => gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    controller.onLoadMore();
-                  }
-                  return VideoCardH(
-                    videoItem: response[index],
-                    onRemove: () => controller.loadingState
-                      ..value.data!.removeAt(index)
-                      ..refresh(),
-                  );
-                },
-                itemCount: response.length,
-              )
-            : HttpError(onReload: controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: controller.onReload,
-      ),
+    final stateKey = switch (loadingState) {
+      Loading() => const ValueKey('loading'),
+      Success(:final response) => ValueKey(identityHashCode(response)),
+      Error() => const ValueKey('error'),
     };
+    return SliverFluidFadeIn(
+      stateKey: stateKey,
+      sliver: switch (loadingState) {
+        Loading() => gridSkeleton,
+        Success(:final response) =>
+          response != null && response.isNotEmpty
+              ? SliverGrid.builder(
+                  gridDelegate: gridDelegate,
+                  itemBuilder: (context, index) {
+                    if (index == response.length - 1) {
+                      controller.onLoadMore();
+                    }
+                    final item = response[index];
+                    return FluidStaggerItem(
+                      index: index,
+                      generation: identityHashCode(response),
+                      child: FluidDismissibleWrap(
+                        key: ObjectKey(item),
+                        isDismissed: _dismissingItems.contains(item),
+                        onDismissed: () {
+                          _dismissingItems.remove(item);
+                          final data = controller.loadingState.value.data;
+                          if (data != null && data.remove(item)) {
+                            controller.loadingState.refresh();
+                          }
+                        },
+                        child: VideoCardH(
+                          videoItem: item,
+                          onRemove: () {
+                            if (_dismissingItems.add(item)) {
+                              setState(() {});
+                            }
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                  itemCount: response.length,
+                )
+              : HttpError(onReload: controller.onReload),
+        Error(:final errMsg) => HttpError(
+          errMsg: errMsg,
+          onReload: controller.onReload,
+        ),
+      },
+    );
   }
 }

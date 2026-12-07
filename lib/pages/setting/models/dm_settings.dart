@@ -1,5 +1,6 @@
 import 'dart:math' show max;
 
+import 'package:PiliPlus/common/motion/app_dialog.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -56,7 +57,7 @@ List<SettingsModel> get dmSettings => [
 
 void _showDmHeightDialog(BuildContext context, VoidCallback setState) {
   String danmakuLineHeight = Pref.danmakuLineHeight.toString();
-  showDialog(
+  showFluidDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('弹幕行高'),

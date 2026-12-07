@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
+import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
@@ -77,7 +79,8 @@ class _FavDetailPageState extends State<FavDetailPage>
                         offset: controller.isPlayAll.value
                             ? Offset.zero
                             : const Offset(0.75, 0),
-                        duration: const Duration(milliseconds: 120),
+                        duration: AppMotion.duration(AppMotion.quick, context),
+                        curve: AppMotion.curve(AppMotion.fluidCurve, context),
                         child: GestureDetector(
                           onHorizontalDragDown: (details) =>
                               controller.dx = details.localPosition.dx,
@@ -475,41 +478,53 @@ class _FavDetailPageState extends State<FavDetailPage>
     ThemeData theme,
     LoadingState<List<FavDetailItemModel>?> loadingState,
   ) {
-    return switch (loadingState) {
-      Loading() => gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length) {
-                    controller.onLoadMore();
-                    return Container(
-                      height: 60,
-                      alignment: Alignment.center,
-                      child: Text(
-                        controller.isEnd ? '没有更多了' : '加载中...',
-                        style: TextStyle(
-                          color: theme.colorScheme.outline,
-                          fontSize: 13,
+    final stateKey = switch (loadingState) {
+      Loading() => const ValueKey('loading'),
+      Success(:final response) => ValueKey(identityHashCode(response)),
+      Error() => const ValueKey('error'),
+    };
+    return SliverFluidFadeIn(
+      stateKey: stateKey,
+      sliver: switch (loadingState) {
+        Loading() => gridSkeleton,
+        Success(:final response) =>
+          response != null && response.isNotEmpty
+              ? SliverGrid.builder(
+                  gridDelegate: gridDelegate,
+                  itemBuilder: (context, index) {
+                    if (index == response.length) {
+                      controller.onLoadMore();
+                      return Container(
+                        height: 60,
+                        alignment: Alignment.center,
+                        child: Text(
+                          controller.isEnd ? '没有更多了' : '加载中...',
+                          style: TextStyle(
+                            color: theme.colorScheme.outline,
+                            fontSize: 13,
+                          ),
                         ),
+                      );
+                    }
+                    FavDetailItemModel item = response[index];
+                    return FluidStaggerItem(
+                      index: index,
+                      generation: identityHashCode(response),
+                      child: FavVideoCardH(
+                        item: item,
+                        index: index,
+                        ctr: controller,
                       ),
                     );
-                  }
-                  FavDetailItemModel item = response[index];
-                  return FavVideoCardH(
-                    item: item,
-                    index: index,
-                    ctr: controller,
-                  );
-                },
-                itemCount: response.length + 1,
-              )
-            : HttpError(onReload: controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: controller.onReload,
-      ),
-    };
+                  },
+                  itemCount: response.length + 1,
+                )
+              : HttpError(onReload: controller.onReload),
+        Error(:final errMsg) => HttpError(
+          errMsg: errMsg,
+          onReload: controller.onReload,
+        ),
+      },
+    );
   }
 }

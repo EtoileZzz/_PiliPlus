@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -63,51 +64,63 @@ class _LaterViewChildPageState extends State<LaterViewChildPage>
   }
 
   Widget _buildBody(LoadingState<List<LaterItemModel>?> loadingState) {
-    return switch (loadingState) {
-      Loading() => gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    _laterController.onLoadMore();
-                  }
-                  final videoItem = response[index];
-                  return VideoCardHLater(
-                    index: index,
-                    videoItem: videoItem,
-                    ctr: _laterController,
-                    onViewLater: (cid) => PageUtils.toVideoPage(
-                      bvid: videoItem.bvid,
-                      cid: cid,
-                      cover: videoItem.pic,
-                      title: videoItem.title,
-                      dimension: videoItem.dimension,
-                      extraArguments: _baseCtr.isPlayAll.value
-                          ? {
-                              'oid': videoItem.aid,
-                              'sourceType': SourceType.watchLater,
-                              'count': _laterController
-                                  .baseCtr
-                                  .counts[LaterViewType.all.index],
-                              'favTitle': '稍后再看',
-                              'mediaId': _laterController.mid,
-                              'desc': _laterController.asc.value,
-                              'isContinuePlaying': index != 0,
-                            }
-                          : const {'viewLater': true},
-                    ),
-                  );
-                },
-                itemCount: response.length,
-              )
-            : HttpError(onReload: _laterController.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: _laterController.onReload,
-      ),
+    final stateKey = switch (loadingState) {
+      Loading() => const ValueKey('loading'),
+      Success(:final response) => ValueKey(identityHashCode(response)),
+      Error() => const ValueKey('error'),
     };
+    return SliverFluidFadeIn(
+      stateKey: stateKey,
+      sliver: switch (loadingState) {
+        Loading() => gridSkeleton,
+        Success(:final response) =>
+          response != null && response.isNotEmpty
+              ? SliverGrid.builder(
+                  gridDelegate: gridDelegate,
+                  itemBuilder: (context, index) {
+                    if (index == response.length - 1) {
+                      _laterController.onLoadMore();
+                    }
+                    final videoItem = response[index];
+                    return FluidStaggerItem(
+                      index: index,
+                      generation: identityHashCode(response),
+                      child: VideoCardHLater(
+                        index: index,
+                        videoItem: videoItem,
+                        ctr: _laterController,
+                        onViewLater: (cid) => PageUtils.toVideoPage(
+                          bvid: videoItem.bvid,
+                          cid: cid,
+                          cover: videoItem.pic,
+                          title: videoItem.title,
+                          dimension: videoItem.dimension,
+                          extraArguments: _baseCtr.isPlayAll.value
+                              ? {
+                                  'oid': videoItem.aid,
+                                  'sourceType': SourceType.watchLater,
+                                  'count': _laterController
+                                      .baseCtr
+                                      .counts[LaterViewType.all.index],
+                                  'favTitle': '稍后再看',
+                                  'mediaId': _laterController.mid,
+                                  'desc': _laterController.asc.value,
+                                  'isContinuePlaying': index != 0,
+                                }
+                              : const {'viewLater': true},
+                        ),
+                      ),
+                    );
+                  },
+                  itemCount: response.length,
+                )
+              : HttpError(onReload: _laterController.onReload),
+        Error(:final errMsg) => HttpError(
+          errMsg: errMsg,
+          onReload: _laterController.onReload,
+        ),
+      },
+    );
   }
 
   @override

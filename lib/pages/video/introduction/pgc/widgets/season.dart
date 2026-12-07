@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
 import 'package:PiliPlus/utils/scroll_offset_helper.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,8 +35,8 @@ class SeasonPanel extends StatelessWidget {
     if (anim) {
       position.animateTo(
         scrollOffset,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeInOut,
+        duration: AppMotion.duration(AppMotion.medium),
+        curve: AppMotion.fluidCurve,
       );
     } else {
       position.jumpTo(scrollOffset);

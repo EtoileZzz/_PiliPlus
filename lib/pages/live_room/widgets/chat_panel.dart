@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/flutter/live_list_view.dart';
 import 'package:PiliPlus/common/widgets/flutter/popup_menu.dart';
@@ -186,14 +187,21 @@ class LiveRoomChatPanel extends StatelessWidget {
               final isEmpty = liveRoomController.superChatMsg.isEmpty;
               return AnimatedOpacity(
                 opacity: isEmpty ? 0 : 1,
-                duration: const Duration(milliseconds: 120),
+                duration: AppMotion.duration(AppMotion.quick, context),
+                curve: AppMotion.curve(AppMotion.fluidCurve, context),
                 child: GestureDetector(
                   onTap: isEmpty
                       ? null
                       : () => liveRoomController.pageController?.animateToPage(
                           1,
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeInOut,
+                          duration: AppMotion.duration(
+                            AppMotion.quick,
+                            context,
+                          ),
+                          curve: AppMotion.curve(
+                            AppMotion.fluidCurve,
+                            context,
+                          ),
                         ),
                   child: Container(
                     decoration: BoxDecoration(

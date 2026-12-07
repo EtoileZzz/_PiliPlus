@@ -17,6 +17,7 @@
 
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
 import 'package:PiliPlus/common/widgets/dynamic_sliver_app_bar/rendering/sliver_persistent_header.dart';
 import 'package:PiliPlus/common/widgets/dynamic_sliver_app_bar/sliver_persistent_header.dart';
@@ -117,8 +118,8 @@ class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
         (shrinkOffset > maxExtent - minExtent);
     final effectiveTitle = AnimatedOpacity(
       opacity: isScrolledUnder ? 1 : 0,
-      duration: const Duration(milliseconds: 500),
-      curve: const Cubic(0.2, 0.0, 0.0, 1.0),
+      duration: AppMotion.duration(AppMotion.standard, context),
+      curve: AppMotion.curve(AppMotion.fluidCurve, context),
       child: title,
     );
 

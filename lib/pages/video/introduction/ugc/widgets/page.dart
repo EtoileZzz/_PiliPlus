@@ -1,4 +1,6 @@
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
+import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart';
 import 'package:PiliPlus/models_new/video/video_detail/page.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
@@ -93,8 +95,8 @@ class _PagePanelState extends State<PagePanel> {
     if (anim) {
       position.animateTo(
         scrollOffset,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeInOut,
+        duration: AppMotion.duration(AppMotion.slow, mounted ? context : null),
+        curve: AppMotion.curve(AppMotion.fluidCurve, mounted ? context : null),
       );
     } else {
       position.jumpTo(scrollOffset);
@@ -262,14 +264,17 @@ class _PagePanelState extends State<PagePanel> {
                         if (isCurr)
                           WidgetSpan(
                             alignment: .middle,
-                            child: Padding(
-                              padding: const .only(right: 6),
-                              child: Image.asset(
-                                Assets.livingStatic,
-                                color: colorScheme.primary,
-                                height: 12,
-                                cacheHeight: 12.cacheSize(context),
-                                semanticLabel: "正在播放：",
+                            child: FluidIconPop(
+                              active: isCurr,
+                              child: Padding(
+                                padding: const .only(right: 6),
+                                child: Image.asset(
+                                  Assets.livingStatic,
+                                  color: colorScheme.primary,
+                                  height: 12,
+                                  cacheHeight: 12.cacheSize(context),
+                                  semanticLabel: "正在播放：",
+                                ),
                               ),
                             ),
                           )

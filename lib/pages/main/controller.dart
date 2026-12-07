@@ -84,7 +84,7 @@ class MainController extends GetxController
             initialIndex: selectedIndex.value,
             length: navigationBars.length,
           )
-        : PageController(initialPage: selectedIndex.value);
+        : null;
 
     hideBottomBar =
         !useSideBar && navigationBars.length > 1 && Pref.hideBottomBar;
@@ -295,9 +295,7 @@ class MainController extends GetxController
     if (value != selectedIndex.value) {
       selectedIndex.value = value;
       if (mainTabBarView) {
-        controller.animateTo(value);
-      } else {
-        controller.jumpToPage(value);
+        (controller as TabController?)?.animateTo(value);
       }
       if (currentNav == NavigationBarType.home) {
         checkDefaultSearch();
@@ -347,7 +345,7 @@ class MainController extends GetxController
   @override
   void onClose() {
     barOffset?.close();
-    controller.dispose();
+    controller?.dispose();
     super.onClose();
   }
 

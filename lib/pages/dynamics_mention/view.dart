@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -203,7 +204,8 @@ class _DynMentionPanelState
                     offset: _controller.showBtn.value
                         ? .zero
                         : const Offset(0, 3),
-                    duration: const Duration(milliseconds: 120),
+                    duration: AppMotion.duration(AppMotion.quick, context),
+                    curve: AppMotion.curve(AppMotion.fluidCurve, context),
                     child: FloatingActionButton(
                       onPressed: () {
                         if (_controller.mentionList.isNullOrEmpty) {

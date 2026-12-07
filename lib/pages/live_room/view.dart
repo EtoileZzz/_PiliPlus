@@ -3,6 +3,9 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
+import 'package:PiliPlus/common/motion/fullscreen_transition.dart';
+import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
@@ -462,20 +465,23 @@ class _LiveRoomPageState extends State<LiveRoomPage>
                 );
               },
             ),
-          ScaffoldLayout(
-            appBar: isWindowMode && isFullScreen && !isPortrait
-                ? null
-                : _buildAppBar(isFullScreen),
-            body: isPortrait
-                ? Obx(
-                    () {
-                      if (liveController.isPortrait.value) {
-                        return _buildPP(isFullScreen);
-                      }
-                      return _buildPH(isFullScreen);
-                    },
-                  )
-                : _buildBodyH(isFullScreen),
+          FluidFullscreenContainer(
+            isTransitioning: plPlayerController.isOrientationTransitioning.value,
+            child: ScaffoldLayout(
+              appBar: isWindowMode && isFullScreen && !isPortrait
+                  ? null
+                  : _buildAppBar(isFullScreen),
+              body: isPortrait
+                  ? Obx(
+                      () {
+                        if (liveController.isPortrait.value) {
+                          return _buildPP(isFullScreen);
+                        }
+                        return _buildPH(isFullScreen);
+                      },
+                    )
+                  : _buildBodyH(isFullScreen),
+            ),
           ),
         ],
       );
@@ -490,17 +496,20 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     final bottomHeight = maxHeight - padding.top - height - kToolbarHeight;
     return Column(
       children: [
-        SizedBox(
+        FluidFullscreenPlayerBox(
+          isFullScreen: isFullScreen,
+          isPortrait: isPortrait,
           width: maxWidth,
           height: videoHeight,
-          child: videoPlayerPanel(
+          builder: (w, h) => videoPlayerPanel(
             isFullScreen,
-            width: maxWidth,
-            height: videoHeight,
+            width: w,
+            height: h,
           ),
         ),
-        Offstage(
-          offstage: isFullScreen,
+        FluidFullscreenPanel(
+          isFullScreen: isFullScreen,
+          collapseAxis: Axis.vertical,
           child: SizedBox(
             width: maxWidth,
             height: max(0, bottomHeight),
@@ -519,8 +528,13 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Positioned.fill(
+        AnimatedPositioned(
+          left: 0,
+          right: 0,
+          top: 0,
           bottom: isFullScreen ? 0 : bottomHeight,
+          duration: AppMotion.duration(AppMotion.quick, context),
+          curve: AppMotion.curve(AppMotion.fluidCurve, context),
           child: videoPlayerPanel(
             width: maxWidth,
             height: videoHeight,
@@ -534,8 +548,8 @@ class _LiveRoomPageState extends State<LiveRoomPage>
           right: 0,
           bottom: 55 + bottomHeight,
           height: maxHeight * 0.32,
-          child: Offstage(
-            offstage: isFullScreen,
+          child: FluidFullscreenPanel(
+            isFullScreen: isFullScreen,
             child: _buildChatWidget(true),
           ),
         ),
@@ -544,8 +558,8 @@ class _LiveRoomPageState extends State<LiveRoomPage>
           right: 0,
           bottom: 0,
           height: bottomHeight,
-          child: Offstage(
-            offstage: isFullScreen,
+          child: FluidFullscreenPanel(
+            isFullScreen: isFullScreen,
             child: _buildInputWidget,
           ),
         ),
@@ -780,29 +794,40 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     final height = isFullScreen
         ? maxHeight - (isWindowMode && !isPortrait ? 0 : padding.top)
         : videoHeight;
-    return Padding(
+    return AnimatedPadding(
+      duration: AppMotion.duration(AppMotion.quick, context),
+      curve: AppMotion.curve(AppMotion.fluidCurve, context),
       padding: isFullScreen
           ? EdgeInsets.zero
           : EdgeInsets.only(left: padding.left, right: padding.right),
       child: Row(
         children: [
-          Container(
+          FluidFullscreenPlayerBox(
+            isFullScreen: isFullScreen,
+            isPortrait: isPortrait,
             width: width,
             height: height,
-            // 全屏时容器已经铺满，再留 padding.bottom 会顶掉一截视频高度，
-            // 表现为底部一条黑边（顶部没有）。全屏应直接铺到边缘。
-            margin: isFullScreen
-                ? EdgeInsets.zero
-                : EdgeInsets.only(bottom: padding.bottom),
-            child: videoPlayerPanel(
-              isFullScreen,
-              fill: Colors.transparent,
-              width: width,
-              height: height,
+            builder: (w, h) => AnimatedContainer(
+              width: w,
+              height: h,
+              duration: AppMotion.duration(AppMotion.quick, context),
+              curve: AppMotion.curve(AppMotion.fluidCurve, context),
+              // 全屏时容器已经铺满，再留 padding.bottom 会顶掉一截视频高度，
+              // 表现为底部一条黑边（顶部没有）。全屏应直接铺到边缘。
+              margin: isFullScreen
+                  ? EdgeInsets.zero
+                  : EdgeInsets.only(bottom: padding.bottom),
+              child: videoPlayerPanel(
+                isFullScreen,
+                fill: Colors.transparent,
+                width: w,
+                height: h,
+              ),
             ),
           ),
-          Offstage(
-            offstage: isFullScreen,
+          FluidFullscreenPanel(
+            isFullScreen: isFullScreen,
+            collapseAxis: Axis.horizontal,
             child: SizedBox(
               width: rightWidth,
               height: videoHeight,
@@ -940,14 +965,9 @@ class _LiveRoomPageState extends State<LiveRoomPage>
                               if (likeClickTime == 0) {
                                 return const SizedBox.shrink();
                               }
-                              return AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 160),
-                                transitionBuilder: (child, animation) {
-                                  return ScaleTransition(
-                                    scale: animation,
-                                    child: child,
-                                  );
-                                },
+                              return FluidAnimatedSwitcher(
+                                enableScale: true,
+                                beginScale: 0.85,
                                 child: Text(
                                   key: ValueKey(likeClickTime),
                                   'x$likeClickTime',
@@ -1147,7 +1167,8 @@ class _LiveDanmakuState extends State<LiveDanmaku> {
         opacity: plPlayerController.enableShowLiveDanmaku.value
             ? plPlayerController.danmakuOpacity.value
             : 0,
-        duration: const Duration(milliseconds: 100),
+        duration: AppMotion.duration(AppMotion.quick, context),
+        curve: AppMotion.curve(AppMotion.fluidCurve, context),
         child: DanmakuScreen<DanmakuExtra>(
           createdController: (e) {
             widget.liveRoomController.danmakuController =

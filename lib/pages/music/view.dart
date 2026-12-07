@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -81,7 +82,8 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
             final showTitle = controller.showTitle.value;
             return AnimatedOpacity(
               opacity: showTitle ? 1 : 0,
-              duration: const Duration(milliseconds: 300),
+              duration: AppMotion.duration(AppMotion.standard, context),
+              curve: AppMotion.curve(AppMotion.fluidCurve, context),
               child: IgnorePointer(
                 ignoring: !showTitle,
                 child: Row(

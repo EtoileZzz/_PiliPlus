@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/colored_box_transition.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/controller.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
@@ -75,7 +76,7 @@ mixin ReplyLocateMixin<T>
         ColorTween(
           begin: colorScheme.onInverseSurface,
           end: colorScheme.surface,
-        ).chain(CurveTween(curve: const Interval(0.8, 1.0))),
+        ).chain(CurveTween(curve: const Interval(0.8, 1.0, curve: AppMotion.exitCurve))),
       );
 
   Widget colorAnimWrapper(ColorScheme colorScheme, Widget child) =>

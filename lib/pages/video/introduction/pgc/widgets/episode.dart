@@ -1,6 +1,7 @@
 import 'dart:async' show StreamSubscription;
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/episode.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/new_ep.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart'
@@ -90,8 +91,8 @@ class _EpisodePanelState extends State<EpisodePanel> {
     if (anim) {
       position.animateTo(
         scrollOffset,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeInOut,
+        duration: AppMotion.duration(AppMotion.medium),
+        curve: AppMotion.fluidCurve,
       );
     } else {
       position.jumpTo(scrollOffset);

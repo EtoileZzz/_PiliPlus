@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_dialog.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 import 'package:PiliPlus/pages/setting/widgets/normal_item.dart';
@@ -225,7 +226,7 @@ SettingsModel getBanWordModel({
     },
     onTap: (context, setState) {
       String editValue = banWord;
-      showDialog(
+      showFluidDialog(
         context: context,
         builder: (context) => AlertDialog(
           constraints: Style.dialogFixedConstraints,
@@ -301,7 +302,7 @@ SettingsModel getVideoFilterSelectModel({
           }
         : null,
     onTap: (context, setState) async {
-      var result = await showDialog<int>(
+      var result = await showFluidDialog<int>(
         context: context,
         builder: (context) => SelectDialog<int>(
           title: '选择$title${isFilter ? '（0即不过滤）' : ''}',
@@ -318,7 +319,7 @@ SettingsModel getVideoFilterSelectModel({
       if (result != null) {
         if (result == -1 && context.mounted) {
           String valueStr = '';
-          await showDialog(
+          await showFluidDialog(
             context: context,
             builder: (context) => AlertDialog(
               title: Text('自定义$title'),

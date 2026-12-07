@@ -53,8 +53,8 @@ mixin _LiveDMMixin
     if (scrollController.hasClients) {
       scrollController.animateTo(
         scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.linearToEaseOut,
+        duration: AppMotion.duration(AppMotion.medium),
+        curve: AppMotion.enterCurve,
       );
     }
   }

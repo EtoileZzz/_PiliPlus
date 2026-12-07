@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:material_ui/material_ui.dart';
 
 mixin BaseFabMixin<T extends StatefulWidget> on State<T>, TickerProvider {
@@ -8,7 +9,7 @@ mixin BaseFabMixin<T extends StatefulWidget> on State<T>, TickerProvider {
   AnimationController _initController() {
     return AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 100),
+      duration: AppMotion.duration(AppMotion.quick),
     );
   }
 
@@ -17,7 +18,29 @@ mixin BaseFabMixin<T extends StatefulWidget> on State<T>, TickerProvider {
       Tween<Offset>(
         begin: Offset.zero,
         end: const Offset(0.0, 1.0),
-      ).chain(CurveTween(curve: Curves.easeInOut)),
+      ).chain(CurveTween(curve: AppMotion.fluidCurve)),
+    );
+  }
+
+  Widget buildFluidFab({required Widget child}) {
+    final fade = fabAnimationCtr.drive(
+      Tween<double>(
+        begin: 1.0,
+        end: 0.0,
+      ).chain(CurveTween(curve: AppMotion.fluidCurve)),
+    );
+    final scale = fabAnimationCtr.drive(
+      Tween<double>(
+        begin: 1.0,
+        end: 0.92,
+      ).chain(CurveTween(curve: AppMotion.fluidCurve)),
+    );
+    return SlideTransition(
+      position: fabAnimation,
+      child: FadeTransition(
+        opacity: fade,
+        child: ScaleTransition(scale: scale, child: child),
+      ),
     );
   }
 

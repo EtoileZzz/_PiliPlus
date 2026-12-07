@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// https://github.com/qq326646683/interactiveviewer_gallery
@@ -23,7 +24,10 @@ class HeroDialogRoute<T> extends PageRoute<T> {
   String? get barrierLabel => null;
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 300);
+  Duration get transitionDuration => AppMotion.duration(AppMotion.standard);
+
+  @override
+  Duration get reverseTransitionDuration => AppMotion.duration(AppMotion.quick);
 
   @override
   bool get maintainState => true;
@@ -38,8 +42,13 @@ class HeroDialogRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (AppMotion.isDisabled(context)) {
+      return child;
+    }
     return FadeTransition(
-      opacity: animation.drive(CurveTween(curve: Curves.easeOut)),
+      opacity: animation.drive(
+        CurveTween(curve: AppMotion.curve(AppMotion.fluidCurve, context)),
+      ),
       child: child,
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:async' show Completer;
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/scaffold/bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/scaffold/bottom_sheet_layout.dart';
 import 'package:get/get_core/src/get_main.dart';
@@ -29,6 +30,7 @@ class MiniScaffold extends StatefulWidget {
 class MiniScaffoldState extends State<MiniScaffold>
     with TickerProviderStateMixin {
   PersistentBottomSheetController? _currentBottomSheet;
+  AnimationController? _currentSheetController;
 
   void _closeCurrentBottomSheet() {
     if (_currentBottomSheet != null) {
@@ -104,6 +106,7 @@ class MiniScaffoldState extends State<MiniScaffold>
       onDismissed: () {
         if (bottomSheet == _currentBottomSheet?.widget) {
           _currentBottomSheet = null;
+          _currentSheetController = null;
           if (mounted) {
             setState(() {});
           }
@@ -147,10 +150,12 @@ class MiniScaffoldState extends State<MiniScaffold>
         (transitionAnimationController ??
               BottomSheet.createAnimationController(
                 this,
-                sheetAnimationStyle: sheetAnimationStyle,
+                sheetAnimationStyle:
+                    sheetAnimationStyle ?? AppMotion.bottomSheetAnimationStyle,
               ))
           ..forward();
     setState(() {
+      _currentSheetController = controller;
       _currentBottomSheet = _buildBottomSheet(
         builder,
         animationController: controller,
@@ -165,8 +170,46 @@ class MiniScaffoldState extends State<MiniScaffold>
 
   @override
   Widget build(BuildContext context) {
+    Widget body = widget.body;
+    final sheetController = _currentSheetController;
+    if (_currentBottomSheet != null &&
+        sheetController != null &&
+        !AppMotion.isDisabled(context)) {
+      final reduced = AppMotion.isReduced(context);
+      body = AnimatedBuilder(
+        animation: sheetController,
+        builder: (context, child) {
+          final t = AppMotion.curve(AppMotion.fluidCurve, context).transform(
+            sheetController.value.clamp(0.0, 1.0),
+          );
+          Widget layered = child!;
+          if (!reduced) {
+            layered = Transform.scale(
+              scale: 1.0 - 0.025 * t,
+              child: layered,
+            );
+          }
+          if (t <= 0.0) {
+            return layered;
+          }
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              layered,
+              IgnorePointer(
+                child: ColoredBox(
+                  color: Colors.black.withValues(alpha: 0.16 * t),
+                ),
+              ),
+            ],
+          );
+        },
+        child: body,
+      );
+    }
+
     return BottomSheetLayout(
-      body: widget.body,
+      body: body,
       bottomSheet: _currentBottomSheet?.widget,
     );
   }
@@ -207,24 +250,33 @@ class _StandardBottomSheetState
       constraints: widget.constraints,
       dragHeight: widget.dragHeight,
     );
-    if (widget.enableDrag) {
+    if (AppMotion.isDisabled(context)) {
+      return child;
+    }
+    if (widget.enableDrag && !AppMotion.isReduced(context)) {
       return AnimatedBuilder(
         animation: widget.animationController,
-        builder: (context, child) => Align(
-          alignment: AlignmentDirectional.topStart,
-          heightFactor: animationCurve.transform(
-            widget.animationController.value,
-          ),
-          child: child,
-        ),
+        builder: (context, inner) {
+          final t = AppMotion.curve(AppMotion.fluidCurve, context).transform(
+            widget.animationController.value.clamp(0.0, 1.0),
+          );
+          return ClipRect(
+            child: FractionalTranslation(
+              translation: Offset(0, 1.0 - t),
+              child: inner,
+            ),
+          );
+        },
         child: child,
       );
     }
     return AnimatedBuilder(
       animation: widget.animationController,
-      builder: (context, child) => Opacity(
-        opacity: widget.animationController.value,
-        child: child,
+      builder: (context, inner) => Opacity(
+        opacity: AppMotion.curve(AppMotion.standardCurve, context).transform(
+          widget.animationController.value.clamp(0.0, 1.0),
+        ),
+        child: inner,
       ),
       child: child,
     );

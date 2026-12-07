@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:PiliPlus/common/widgets/custom_arc.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -40,11 +41,14 @@ class ActionItem extends StatelessWidget {
     late final primary = !expand && colorScheme.isLight
         ? colorScheme.inversePrimary
         : colorScheme.primary;
-    Widget child = Icon(
-      selectStatus ? selectIcon!.icon! : icon.icon,
-      size: 18,
-      color: selectStatus ? primary : icon.color ?? colorScheme.outline,
-      semanticLabel: semanticsLabel,
+    Widget child = FluidIconPop(
+      active: selectStatus,
+      child: Icon(
+        selectStatus ? selectIcon!.icon! : icon.icon,
+        size: 18,
+        color: selectStatus ? primary : icon.color ?? colorScheme.outline,
+        semanticLabel: semanticsLabel,
+      ),
     );
 
     if (animation != null) {
@@ -100,10 +104,9 @@ class ActionItem extends StatelessWidget {
       ),
     );
     if (hasText) {
-      return AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
-        transitionBuilder: (child, animation) =>
-            ScaleTransition(scale: animation, child: child),
+      return FluidAnimatedSwitcher(
+        enableScale: true,
+        beginScale: 0.88,
         child: child,
       );
     }

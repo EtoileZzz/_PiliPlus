@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/animated_height.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
@@ -145,7 +146,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                     Obx(
                       () => AnimatedHeightWidgetExt(
                         expand: introController.expand.value,
-                        duration: const Duration(milliseconds: 300),
+                        duration: AppMotion.standard,
                         child: TranslucentColumn(
                           mainAxisSize: .min,
                           crossAxisAlignment: .start,

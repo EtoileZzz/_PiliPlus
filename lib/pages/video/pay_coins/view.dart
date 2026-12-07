@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:math' show max;
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show tabBarScrollPhysics;
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
@@ -47,12 +48,22 @@ class PayCoinsPage extends StatefulWidget {
             hasCopyright: hasCopyright,
           );
         },
-        transitionDuration: const Duration(milliseconds: 225),
+        transitionDuration: AppMotion.duration(AppMotion.quick),
         transitionBuilder: (context, animation, secondaryAnimation, child) {
-          return FadeTransition(
-            opacity: animation,
-            child: child,
+          if (AppMotion.isDisabled(context)) {
+            return child;
+          }
+          final curved = animation.drive(
+            CurveTween(curve: AppMotion.curve(AppMotion.enterCurve, context)),
           );
+          Widget result = FadeTransition(opacity: curved, child: child);
+          if (!AppMotion.isReduced(context)) {
+            result = ScaleTransition(
+              scale: Tween<double>(begin: 0.95, end: 1.0).animate(curved),
+              child: result,
+            );
+          }
+          return result;
         },
       ),
     );
@@ -120,45 +131,53 @@ class _PayCoinsPageState extends State<PayCoinsPage>
 
     _slide22Controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 50),
+      duration: AppMotion.duration(const Duration(milliseconds: 50)),
     );
     _slide22Anim = _slide22Controller.drive(
       Tween<Offset>(
         begin: Offset.zero,
         end: const Offset(0.0, -0.2),
-      ),
+      ).chain(CurveTween(curve: AppMotion.fluidCurve)),
     );
     _scale22Controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 50),
+      duration: AppMotion.duration(const Duration(milliseconds: 50)),
       lowerBound: 1.0,
       upperBound: 1.1,
     );
     _coinController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 300),
+      duration: AppMotion.duration(AppMotion.standard),
     );
     _coinSlideAnim = _coinController.drive(
       Tween<Offset>(
         begin: Offset.zero,
         end: const Offset(0.0, -2.0),
-      ).chain(CurveTween(curve: const Interval(0.0, 2 / 3))),
+      ).chain(
+        CurveTween(
+          curve: const Interval(0.0, 2 / 3, curve: AppMotion.enterCurve),
+        ),
+      ),
     );
     _coinFadeAnim = _coinController.drive(
       Tween<double>(
         begin: 1.0,
         end: 0.0,
-      ).chain(CurveTween(curve: const Interval(2 / 3, 1.0))),
+      ).chain(
+        CurveTween(
+          curve: const Interval(2 / 3, 1.0, curve: AppMotion.exitCurve),
+        ),
+      ),
     );
     _boxAnimController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 50),
+      duration: AppMotion.duration(const Duration(milliseconds: 50)),
     );
     _boxAnim = _boxAnimController.drive(
       Tween<Offset>(
         begin: Offset.zero,
         end: const Offset(0.0, -0.2),
-      ),
+      ).chain(CurveTween(curve: AppMotion.fluidCurve)),
     );
 
     WidgetsBinding.instance.addPostFrameCallback(_scale);
@@ -182,8 +201,8 @@ class _PayCoinsPageState extends State<PayCoinsPage>
   void _onScroll(int index) {
     _controller?.animateToPage(
       index,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.ease,
+      duration: AppMotion.duration(AppMotion.quick, context),
+      curve: AppMotion.curve(AppMotion.fluidCurve, context),
     );
     _scale();
   }

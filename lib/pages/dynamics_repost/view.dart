@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/animated_height.dart';
 import 'package:PiliPlus/common/widgets/draggable_sheet/dyn.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/text_field.dart';
@@ -134,8 +135,8 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel>
     return AnimatedHeight(
       vsync: this,
       expand: _expanded,
-      curve: Curves.ease,
-      duration: _durtion,
+      curve: AppMotion.curve(AppMotion.expandCurve, context),
+      duration: AppMotion.duration(_durtion, context),
       child: _expanded
           ? DynDraggableScrollableSheet(
               snap: true,

@@ -1,6 +1,7 @@
 import 'dart:math' show min;
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -234,6 +235,7 @@ class _AudioPageState extends State<AudioPage> {
                       return ExpansionTile(
                         dense: true,
                         minTileHeight: 45,
+                        expansionAnimationStyle: AppMotion.expansionAnimationStyle,
                         initiallyExpanded: isCurr,
                         collapsedIconColor: isCurr ? colorScheme.primary : null,
                         iconColor: isCurr ? null : colorScheme.onSurfaceVariant,

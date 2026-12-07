@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -123,10 +124,11 @@ class _HomePageState extends CommonPageState<HomePage>
           final showSearchBar = showTopBar.value;
           return AnimatedOpacity(
             opacity: showSearchBar ? 1 : 0,
-            duration: const Duration(milliseconds: 300),
+            duration: AppMotion.duration(AppMotion.quick, context),
+            curve: AppMotion.curve(AppMotion.fluidCurve, context),
             child: AnimatedContainer(
-              curve: Curves.easeInOutCubicEmphasized,
-              duration: const Duration(milliseconds: 500),
+              curve: AppMotion.curve(AppMotion.fluidCurve, context),
+              duration: AppMotion.duration(AppMotion.medium, context),
               height: showSearchBar ? Style.topBarHeight : 0,
               padding: padding,
               child: child,
@@ -147,41 +149,47 @@ class _HomePageState extends CommonPageState<HomePage>
     return Expanded(
       child: SizedBox(
         height: 44,
-        child: Material(
-          borderRadius: borderRadius,
-          color: _colorScheme.onSecondaryContainer.withValues(alpha: 0.05),
-          child: InkWell(
-            borderRadius: borderRadius,
-            splashColor: _colorScheme.primaryContainer.withValues(
-              alpha: 0.3,
-            ),
-            onTap: () => Get.toNamed(
-              '/search',
-              parameters: _homeController.enableSearchWord
-                  ? {'hintText': _homeController.defaultSearch.value}
-                  : null,
-            ),
-            child: Row(
-              children: [
-                const SizedBox(width: 14),
-                Icon(
-                  Icons.search_outlined,
-                  color: _colorScheme.onSecondaryContainer,
-                  semanticLabel: '搜索',
+        child: HeroMode(
+          enabled: !AppMotion.isReduced(context),
+          child: Hero(
+            tag: 'home_search_bar',
+            child: Material(
+              borderRadius: borderRadius,
+              color: _colorScheme.onSecondaryContainer.withValues(alpha: 0.05),
+              child: InkWell(
+                borderRadius: borderRadius,
+                splashColor: _colorScheme.primaryContainer.withValues(
+                  alpha: 0.3,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Obx(
-                    () => Text(
-                      _homeController.defaultSearch.value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: _colorScheme.outline),
+                onTap: () => Get.toNamed(
+                  '/search',
+                  parameters: _homeController.enableSearchWord
+                      ? {'hintText': _homeController.defaultSearch.value}
+                      : null,
+                ),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 14),
+                    Icon(
+                      Icons.search_outlined,
+                      color: _colorScheme.onSecondaryContainer,
+                      semanticLabel: '搜索',
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Obx(
+                        () => Text(
+                          _homeController.defaultSearch.value,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: _colorScheme.outline),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                  ],
                 ),
-                const SizedBox(width: 5),
-              ],
+              ),
             ),
           ),
         ),

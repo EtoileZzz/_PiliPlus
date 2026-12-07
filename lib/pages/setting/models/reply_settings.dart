@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:PiliPlus/common/motion/app_dialog.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
@@ -139,7 +140,7 @@ List<SettingsModel> get replySettings => [
 
 void _showReplyLengthDialog(BuildContext context, VoidCallback setState) {
   String replyLengthLimit = ReplyItemGrpc.replyLengthLimit.toString();
-  showDialog(
+  showFluidDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('评论折叠行数'),
@@ -199,7 +200,7 @@ Future<void> _showReplyAtBlockDialog(
   }
 
   var countStr = Pref.blockReplyAtCount?.toString();
-  await showDialog<String>(
+  await showFluidDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('屏蔽@的数量'),
@@ -245,7 +246,7 @@ Future<void> _showReplyDepthDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<double>(
+  final res = await showFluidDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
       title: const Text('线程式评论折叠阈值'),

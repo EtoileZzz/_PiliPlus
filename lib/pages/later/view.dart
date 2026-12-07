@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/appbar/appbar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart';
@@ -86,7 +87,8 @@ class _LaterPageState extends State<LaterPage>
                         offset: _baseCtr.isPlayAll.value
                             ? Offset.zero
                             : const Offset(0.75, 0),
-                        duration: const Duration(milliseconds: 120),
+                        duration: AppMotion.duration(AppMotion.quick, context),
+                        curve: AppMotion.curve(AppMotion.fluidCurve, context),
                         child: GestureDetector(
                           onHorizontalDragDown: (details) =>
                               _baseCtr.dx = details.localPosition.dx,

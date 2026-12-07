@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:PiliPlus/common/motion/motion_speed_mode.dart';
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart'
     show deviceTouchSlop;
 import 'package:PiliPlus/common/widgets/pair.dart';
@@ -787,6 +788,22 @@ abstract final class Pref {
         SettingBoxKey.pageTransition,
         defaultValue: Transition.native.index,
       )];
+
+  static bool get useSemanticTransition => _setting.get(
+    SettingBoxKey.useSemanticTransition,
+    defaultValue: pageTransition == Transition.native,
+  );
+
+  static MotionSpeedMode get motionSpeedMode {
+    final idx = _setting.get(
+      SettingBoxKey.motionSpeedMode,
+      defaultValue: MotionSpeedMode.standard.index,
+    );
+    if (idx >= 0 && idx < MotionSpeedMode.values.length) {
+      return MotionSpeedMode.values[idx];
+    }
+    return MotionSpeedMode.standard;
+  }
 
   static bool get enableQuickDouble =>
       _setting.get(SettingBoxKey.enableQuickDouble, defaultValue: true);

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/more_btn.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -310,26 +311,38 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
   );
 
   Widget _buildRcmdBody(LoadingState<List<PgcIndexItem>?> loadingState) {
-    return switch (loadingState) {
-      Loading() => const SliverToBoxAdapter(),
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    controller.onLoadMore();
-                  }
-                  return PgcCardVPgcIndex(item: response[index]);
-                },
-                itemCount: response.length,
-              )
-            : HttpError(onReload: controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: controller.onReload,
-      ),
+    final stateKey = switch (loadingState) {
+      Loading() => const ValueKey('loading'),
+      Success(:final response) => ValueKey(identityHashCode(response)),
+      Error() => const ValueKey('error'),
     };
+    return SliverFluidFadeIn(
+      stateKey: stateKey,
+      sliver: switch (loadingState) {
+        Loading() => const SliverToBoxAdapter(),
+        Success(:final response) =>
+          response != null && response.isNotEmpty
+              ? SliverGrid.builder(
+                  gridDelegate: gridDelegate,
+                  itemBuilder: (context, index) {
+                    if (index == response.length - 1) {
+                      controller.onLoadMore();
+                    }
+                    return FluidStaggerItem(
+                      index: index,
+                      generation: identityHashCode(response),
+                      child: PgcCardVPgcIndex(item: response[index]),
+                    );
+                  },
+                  itemCount: response.length,
+                )
+              : HttpError(onReload: controller.onReload),
+        Error(:final errMsg) => HttpError(
+          errMsg: errMsg,
+          onReload: controller.onReload,
+        ),
+      },
+    );
   }
 
   Widget _buildFollow(ThemeData theme) => SliverToBoxAdapter(
@@ -397,11 +410,12 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
   );
 
   Widget _buildFollowBody(LoadingState<List<FavPgcItemModel>?> loadingState) {
-    return switch (loadingState) {
+    final child = switch (loadingState) {
       Loading() => m3eLoading,
       Success(:final response) =>
         response != null && response.isNotEmpty
             ? ListView.builder(
+                key: ValueKey(identityHashCode(response)),
                 controller: controller.followController,
                 scrollDirection: Axis.horizontal,
                 itemCount: response.length,
@@ -421,11 +435,13 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
                 },
               )
             : Center(
+                key: const ValueKey('empty'),
                 child: Text(
                   '还没有${widget.tabType == HomeTabType.bangumi ? '追番' : '追剧'}',
                 ),
               ),
       Error(:final errMsg) => Container(
+        key: ValueKey('error_$errMsg'),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         alignment: Alignment.center,
         child: Text(
@@ -434,5 +450,6 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
         ),
       ),
     };
+    return FluidAnimatedSwitcher(child: child);
   }
 }

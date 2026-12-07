@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/skeleton/fav_pgc_item.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
@@ -66,7 +67,8 @@ class _FavPgcChildPageState extends State<FavPgcChildPage>
           offset: _favPgcController.enableMultiSelect.value
               ? const Offset(0, -1)
               : Offset.zero,
-          duration: const Duration(milliseconds: 150),
+          duration: AppMotion.duration(AppMotion.quick, context),
+          curve: AppMotion.curve(AppMotion.fluidCurve, context),
           child: Container(
             padding: .only(bottom: padding.bottom),
             decoration: BoxDecoration(

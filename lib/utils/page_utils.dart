@@ -1,5 +1,8 @@
 import 'dart:math';
 
+import 'package:PiliPlus/common/motion/app_dialog.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
+import 'package:PiliPlus/common/motion/route_transitions.dart';
 import 'package:PiliPlus/common/widgets/fractionally_sized_box.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/gallery_viewer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero_dialog_route.dart';
@@ -88,7 +91,7 @@ abstract final class PageUtils {
 
     if (userList.isEmpty && context.mounted) {
       final UserModel? userModel = await Navigator.of(context).push(
-        GetPageRoute(page: () => const ContactPage()),
+        SemanticGetPageRoute(page: () => const ContactPage()),
       );
       if (userModel != null) {
         userList.add(userModel);
@@ -96,7 +99,7 @@ abstract final class PageUtils {
     }
 
     if (context.mounted) {
-      showModalBottomSheet(
+      showFluidBottomSheet(
         context: context,
         builder: (context) => SharePanel(
           content: content,
@@ -154,7 +157,7 @@ abstract final class PageUtils {
     required BuildContext context,
     required FavMixin ctr,
   }) {
-    showModalBottomSheet(
+    showFluidBottomSheet(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -483,8 +486,19 @@ abstract final class PageUtils {
             ),
           );
         },
-        transitionDuration: const Duration(milliseconds: 350),
+        transitionDuration: AppMotion.duration(AppMotion.medium, context),
         transitionBuilder: (context, animation, secondaryAnimation, child) {
+          if (AppMotion.isDisabled(context)) {
+            return child;
+          }
+          if (AppMotion.isReduced(context)) {
+            return FadeTransition(
+              opacity: animation.drive(
+                CurveTween(curve: AppMotion.standardCurve),
+              ),
+              child: child,
+            );
+          }
           final begin = MediaQuery.isPortraitOf(context)
               ? const Offset(0.0, 1.0)
               : const Offset(1.0, 0.0);
@@ -493,7 +507,11 @@ abstract final class PageUtils {
               Tween<Offset>(
                 begin: begin,
                 end: Offset.zero,
-              ).chain(CurveTween(curve: Curves.easeInOut)),
+              ).chain(
+                CurveTween(
+                  curve: AppMotion.curve(AppMotion.fluidCurve, context),
+                ),
+              ),
             ),
             child: child,
           );
@@ -528,6 +546,7 @@ abstract final class PageUtils {
     int? pgcType,
     String? cover,
     String? title,
+    String? coverHeroTag,
     int? progress, // milliseconds
     Map? extraArguments,
     bool off = false,
@@ -545,6 +564,7 @@ abstract final class PageUtils {
       'pgcType': ?pgcType,
       'cover': ?cover,
       'title': ?title,
+      'coverHeroTag': ?coverHeroTag,
       'progress': ?progress,
       'videoType': videoType,
       'isVertical': dimension?.isVertical ?? isVertical,

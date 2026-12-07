@@ -53,15 +53,23 @@ class DynamicsTabController
         tempBannedList: dynamicsController.tempBannedList,
       );
 
-  Future<void> onRemove(int index, dynamic dynamicId) async {
+  Future<bool> onRemove(
+    int index,
+    dynamic dynamicId, {
+    bool removeLocally = true,
+  }) async {
     final res = await MsgHttp.removeDynamic(dynIdStr: dynamicId);
     if (res.isSuccess) {
-      loadingState
-        ..value.data!.removeAt(index)
-        ..refresh();
+      if (removeLocally) {
+        loadingState
+          ..value.data!.removeAt(index)
+          ..refresh();
+      }
       SmartDialog.showToast('删除成功');
+      return true;
     } else {
       res.toast();
+      return false;
     }
   }
 

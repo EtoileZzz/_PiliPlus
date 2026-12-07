@@ -1,6 +1,7 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart'
     show ExtendedNestedScrollViewState;
-import 'package:flutter/widgets.dart' show Element, Curves;
+import 'package:flutter/widgets.dart' show Element;
 
 extension ExtendedNestedScrollViewStateExt on ExtendedNestedScrollViewState {
   void refresh() {
@@ -17,8 +18,8 @@ extension ExtendedNestedScrollViewStateExt on ExtendedNestedScrollViewState {
       } else {
         outerController.animateTo(
           outerController.offset,
-          curve: Curves.easeInOut,
-          duration: const Duration(milliseconds: 500),
+          curve: AppMotion.fluidCurve,
+          duration: AppMotion.duration(AppMotion.medium),
         );
       }
     }

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -37,7 +38,23 @@ void imageSaveDialog({
 }) {
   Get.key.currentState!.push(
     PublishRoute(
-      transitionDuration: const Duration(milliseconds: 200),
+      transitionDuration: AppMotion.duration(AppMotion.quick),
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        if (AppMotion.isDisabled(context)) {
+          return child;
+        }
+        final curved = animation.drive(
+          CurveTween(curve: AppMotion.curve(AppMotion.enterCurve, context)),
+        );
+        Widget result = FadeTransition(opacity: curved, child: child);
+        if (!AppMotion.isReduced(context)) {
+          result = ScaleTransition(
+            scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+            child: result,
+          );
+        }
+        return result;
+      },
       pageBuilder: (context, animation, secondaryAnimation) {
         final colorScheme = ColorScheme.of(context);
         final double width, height;
@@ -140,11 +157,6 @@ void imageSaveDialog({
           ),
         );
       },
-      transitionBuilder: (context, animation, secondaryAnimation, child) =>
-          ScaleTransition(
-            scale: animation,
-            child: child,
-          ),
     ),
   );
 }

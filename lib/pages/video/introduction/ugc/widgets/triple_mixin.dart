@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/pages/video/pay_coins/view.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -71,11 +72,11 @@ mixin TripleMixin on GetxController, TickerProvider {
       _tripleAnimCtr ??= AnimationController(
         vsync: this,
         duration: const Duration(milliseconds: 1200),
-        reverseDuration: const Duration(milliseconds: 400),
+        reverseDuration: AppMotion.duration(AppMotion.standard),
       );
 
   Animation<double> get tripleAnimation => _tripleAnimation ??= tripleAnimCtr
-      .drive(CurveTween(curve: Curves.easeInOut));
+      .drive(CurveTween(curve: AppMotion.fluidCurve));
 
   Timer? _timer;
 

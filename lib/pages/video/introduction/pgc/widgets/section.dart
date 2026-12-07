@@ -1,5 +1,6 @@
 import 'dart:async' show StreamSubscription;
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -109,8 +110,8 @@ class _SectionPanelState extends State<SectionPanel> {
     if (anim) {
       position.animateTo(
         scrollOffset,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeInOut,
+        duration: AppMotion.duration(AppMotion.medium),
+        curve: AppMotion.fluidCurve,
       );
     } else {
       position.jumpTo(scrollOffset);
@@ -153,8 +154,8 @@ class _SectionPanelState extends State<SectionPanel> {
       alignment: 0.25,
       index: () => _sectionIndex,
       scrollController: _sectionScrollController,
-      duration: (_) => const Duration(milliseconds: 500),
-      curve: (_) => Curves.easeInOut,
+      duration: (_) => AppMotion.duration(AppMotion.medium),
+      curve: (_) => AppMotion.fluidCurve,
     );
   }
 

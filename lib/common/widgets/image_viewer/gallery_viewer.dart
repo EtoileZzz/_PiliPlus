@@ -18,6 +18,7 @@
 import 'dart:async';
 import 'dart:io' show File, Platform;
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/colored_box_transition.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/gesture/image_double_tap_gesture_recognizer.dart';
@@ -281,7 +282,11 @@ class _GalleryViewerState extends State<GalleryViewer>
       if (_animateController.value > 0.2) {
         Get.back();
       } else {
-        _animateController.reverse();
+        _animateController.animateTo(
+          0.0,
+          duration: AppMotion.duration(AppMotion.quick, context),
+          curve: AppMotion.curve(AppMotion.fluidCurve, context),
+        );
       }
     }
   }

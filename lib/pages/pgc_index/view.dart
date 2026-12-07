@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/animated_height.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -77,9 +78,9 @@ class _PgcIndexPageState extends State<PgcIndexPage>
                   child: count > 5
                       ? Obx(
                           () => AnimatedHeightWidget(
-                            curve: Curves.easeInOut,
+                            curve: AppMotion.expandCurve,
                             expand: _ctr.isExpand.value,
-                            duration: const Duration(milliseconds: 200),
+                            duration: AppMotion.standard,
                             child: _buildSortsWidget(theme, count, response),
                           ),
                         )

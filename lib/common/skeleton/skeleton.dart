@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:material_ui/material_ui.dart';
 
 class Skeleton extends StatefulWidget {
@@ -16,13 +17,12 @@ class _SkeletonState extends State<Skeleton>
   late final AnimationController _controller;
   late Color color;
   final matrix = Matrix4.identity();
+  bool _animating = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController.unbounded(vsync: this)
-      ..repeat(min: -0.5, max: 1.5, period: const Duration(milliseconds: 1000))
-      ..addListener(_setState);
+    _controller = AnimationController.unbounded(vsync: this);
   }
 
   @override
@@ -31,32 +31,49 @@ class _SkeletonState extends State<Skeleton>
     super.dispose();
   }
 
-  void _setState() {
-    setState(() {});
-  }
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     color = ColorScheme.of(context).surface.withAlpha(10);
+    final shouldAnimate = !AppMotion.isDisabled(context);
+    if (shouldAnimate && !_animating) {
+      _animating = true;
+      _controller.repeat(
+        min: -0.5,
+        max: 1.5,
+        period: const Duration(milliseconds: 1000),
+      );
+    } else if (!shouldAnimate && _animating) {
+      _animating = false;
+      _controller.stop();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (AppMotion.isDisabled(context)) {
+      return widget.child;
+    }
     final colors = [Colors.transparent, color, color, Colors.transparent];
-    return ShaderMask(
-      blendMode: BlendMode.srcATop,
-      shaderCallback: (Rect bounds) {
-        final width = bounds.width;
-        final height = bounds.height;
-        matrix[12] = width * _controller.value;
-        return ui.Gradient.linear(
-          Offset(0, 0.35 * height),
-          Offset(width, 0.95 * height),
-          colors,
-          const [0.1, 0.3, 0.5, 0.7],
-          TileMode.clamp,
-          matrix.storage,
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return ShaderMask(
+          blendMode: BlendMode.srcATop,
+          shaderCallback: (Rect bounds) {
+            final width = bounds.width;
+            final height = bounds.height;
+            matrix[12] = width * _controller.value;
+            return ui.Gradient.linear(
+              Offset(0, 0.35 * height),
+              Offset(width, 0.95 * height),
+              colors,
+              const [0.1, 0.3, 0.5, 0.7],
+              TileMode.clamp,
+              matrix.storage,
+            );
+          },
+          child: child,
         );
       },
       child: widget.child,

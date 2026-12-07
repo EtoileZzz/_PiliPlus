@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:PiliPlus/common/skeleton/video_card_v.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -192,84 +193,96 @@ class _LivePageState extends State<LivePage>
   );
 
   Widget _buildBody(LoadingState<List?> loadingState) {
-    return switch (loadingState) {
-      Loading() => SliverPadding(
-        padding: const .only(top: Style.cardSpace),
-        sliver: SliverGrid(
-          gridDelegate: gridDelegate,
-          delegate: const SliverSingleChildDelegate(
-            child: VideoCardVSkeleton(),
-            count: 10,
+    final stateKey = switch (loadingState) {
+      Loading() => const ValueKey('loading'),
+      Success(:final response) => ValueKey(identityHashCode(response)),
+      Error() => const ValueKey('error'),
+    };
+    return SliverFluidFadeIn(
+      stateKey: stateKey,
+      sliver: switch (loadingState) {
+        Loading() => SliverPadding(
+          padding: const .only(top: Style.cardSpace),
+          sliver: SliverGrid(
+            gridDelegate: gridDelegate,
+            delegate: const SliverSingleChildDelegate(
+              child: VideoCardVSkeleton(),
+              count: 10,
+            ),
           ),
         ),
-      ),
-      Success(:final response) => SliverMainAxisGroup(
-        slivers: [
-          if (controller.newTags case final newTags? when newTags.isNotEmpty)
-            SliverPinnedHeader(
-              backgroundColor: colorScheme.surface,
-              child: SizedBox(
-                // 8+10+13*textScaler
-                height: 18.0 + textScaler.scale(13),
-                child: Obx(() {
-                  final tagIndex = controller.tagIndex.value;
-                  return ListView.separated(
-                    scrollDirection: .horizontal,
-                    padding: const .only(bottom: 8),
-                    separatorBuilder: (_, _) => const SizedBox(width: 12),
-                    physics: const AlwaysScrollableScrollPhysics(),
+        Success(:final response) => SliverMainAxisGroup(
+          slivers: [
+            if (controller.newTags case final newTags? when newTags.isNotEmpty)
+              SliverPinnedHeader(
+                backgroundColor: colorScheme.surface,
+                child: SizedBox(
+                  // 8+10+13*textScaler
+                  height: 18.0 + textScaler.scale(13),
+                  child: Obx(() {
+                    final tagIndex = controller.tagIndex.value;
+                    return ListView.separated(
+                      scrollDirection: .horizontal,
+                      padding: const .only(bottom: 8),
+                      separatorBuilder: (_, _) => const SizedBox(width: 12),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      itemBuilder: (context, index) {
+                        final item = newTags[index];
+                        final isCurr = index == tagIndex;
+                        return SearchText(
+                          height: 1,
+                          fontSize: 13,
+                          padding: const .symmetric(horizontal: 8, vertical: 5),
+                          text: item.name!,
+                          bgColor: isCurr
+                              ? colorScheme.secondaryContainer
+                              : Colors.transparent,
+                          textColor: isCurr
+                              ? colorScheme.onSecondaryContainer
+                              : null,
+                          onTap: (value) =>
+                              controller.onSelectTag(index, item.sortType),
+                        );
+                      },
+                      itemCount: newTags.length,
+                    );
+                  }),
+                ),
+              ),
+            response != null && response.isNotEmpty
+                ? SliverGrid.builder(
+                    gridDelegate: gridDelegate,
                     itemBuilder: (context, index) {
-                      final item = newTags[index];
-                      final isCurr = index == tagIndex;
-                      return SearchText(
-                        height: 1,
-                        fontSize: 13,
-                        padding: const .symmetric(horizontal: 8, vertical: 5),
-                        text: item.name!,
-                        bgColor: isCurr
-                            ? colorScheme.secondaryContainer
-                            : Colors.transparent,
-                        textColor: isCurr
-                            ? colorScheme.onSecondaryContainer
-                            : null,
-                        onTap: (value) =>
-                            controller.onSelectTag(index, item.sortType),
+                      if (index == response.length - 1) {
+                        controller.onLoadMore();
+                      }
+                      final item = response[index];
+                      final card = item is LiveCardList
+                          ? LiveCardVApp(
+                              item: item.cardData!.smallCardV1!,
+                              showFirstFrame: controller.showFirstFrame,
+                            )
+                          : LiveCardVApp(
+                              item: item,
+                              showFirstFrame: controller.showFirstFrame,
+                            );
+                      return FluidStaggerItem(
+                        index: index,
+                        generation: identityHashCode(response),
+                        child: card,
                       );
                     },
-                    itemCount: newTags.length,
-                  );
-                }),
-              ),
-            ),
-          response != null && response.isNotEmpty
-              ? SliverGrid.builder(
-                  gridDelegate: gridDelegate,
-                  itemBuilder: (context, index) {
-                    if (index == response.length - 1) {
-                      controller.onLoadMore();
-                    }
-                    final item = response[index];
-                    if (item is LiveCardList) {
-                      return LiveCardVApp(
-                        item: item.cardData!.smallCardV1!,
-                        showFirstFrame: controller.showFirstFrame,
-                      );
-                    }
-                    return LiveCardVApp(
-                      item: item,
-                      showFirstFrame: controller.showFirstFrame,
-                    );
-                  },
-                  itemCount: response.length,
-                )
-              : HttpError(onReload: controller.onReload),
-        ],
-      ),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: controller.onReload,
-      ),
-    };
+                    itemCount: response.length,
+                  )
+                : HttpError(onReload: controller.onReload),
+          ],
+        ),
+        Error(:final errMsg) => HttpError(
+          errMsg: errMsg,
+          onReload: controller.onReload,
+        ),
+      },
+    );
   }
 
   Iterable<Widget> _buildFollowList(LiveCardList item) sync* {

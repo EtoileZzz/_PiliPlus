@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
+import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,7 +24,7 @@ class FloatingNavigationBar extends StatelessWidget {
   // ignore: prefer_const_constructors_in_immutables
   FloatingNavigationBar({
     super.key,
-    this.animationDuration = const Duration(milliseconds: 500),
+    this.animationDuration = AppMotion.standard,
     this.selectedIndex = 0,
     required this.destinations,
     this.onDestinationSelected,
@@ -73,6 +75,11 @@ class FloatingNavigationBar extends StatelessWidget {
         defaults.labelBehavior!;
 
     final padding = MediaQuery.viewPaddingOf(context);
+    final effectiveDuration = AppMotion.duration(animationDuration, context);
+    final pillColor =
+        indicatorColor ??
+        navigationBarTheme.indicatorColor ??
+        defaults.indicatorColor!;
 
     return Padding(
       padding: .fromLTRB(
@@ -102,32 +109,52 @@ class FloatingNavigationBar extends StatelessWidget {
           ),
           child: Padding(
             padding: _kIndicatorPadding,
-            child: Row(
-              crossAxisAlignment: .stretch,
-              children: <Widget>[
-                for (int i = 0; i < destinations.length; i++)
-                  Expanded(
-                    child: _SelectableAnimatedBuilder(
-                      duration: animationDuration,
-                      isSelected: i == selectedIndex,
-                      builder: (context, animation) {
-                        return _NavigationDestinationInfo(
-                          index: i,
-                          selectedIndex: selectedIndex,
-                          totalNumberOfDestinations: destinations.length,
-                          selectedAnimation: animation,
-                          labelBehavior: effectiveLabelBehavior,
-                          indicatorColor: indicatorColor,
-                          indicatorShape: indicatorShape,
-                          overlayColor: overlayColor,
-                          onTap: _handleTap(i),
-                          labelTextStyle: labelTextStyle,
-                          labelPadding: labelPadding,
-                          child: destinations[i],
-                        );
-                      },
+            child: Stack(
+              children: [
+                AnimatedPositionedDirectional(
+                  start: selectedIndex * _kIndicatorWidth,
+                  top: 0,
+                  width: _kIndicatorWidth,
+                  height: _kIndicatorHeight,
+                  duration: effectiveDuration,
+                  curve: AppMotion.curve(AppMotion.fluidCurve, context),
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        shape: indicatorShape ?? _kNavigationShape,
+                        color: pillColor,
+                      ),
                     ),
                   ),
+                ),
+                Row(
+                  crossAxisAlignment: .stretch,
+                  children: <Widget>[
+                    for (int i = 0; i < destinations.length; i++)
+                      Expanded(
+                        child: _SelectableAnimatedBuilder(
+                          duration: effectiveDuration,
+                          isSelected: i == selectedIndex,
+                          builder: (context, animation) {
+                            return _NavigationDestinationInfo(
+                              index: i,
+                              selectedIndex: selectedIndex,
+                              totalNumberOfDestinations: destinations.length,
+                              selectedAnimation: animation,
+                              labelBehavior: effectiveLabelBehavior,
+                              indicatorColor: indicatorColor,
+                              indicatorShape: indicatorShape,
+                              overlayColor: overlayColor,
+                              onTap: _handleTap(i),
+                              labelTextStyle: labelTextStyle,
+                              labelPadding: labelPadding,
+                              child: destinations[i],
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -168,50 +195,42 @@ class FloatingNavigationDestination extends StatelessWidget {
     final defaults = _NavigationBarDefaultsM3(context);
     final animation = info.selectedAnimation;
 
-    return Stack(
-      alignment: .center,
-      clipBehavior: .none,
-      children: [
-        NavigationIndicator(
-          animation: animation,
-          color:
-              info.indicatorColor ??
-              navigationBarTheme.indicatorColor ??
-              defaults.indicatorColor!,
-        ),
-        _NavigationDestinationBuilder(
-          label: label,
-          tooltip: tooltip,
-          enabled: enabled,
-          buildIcon: (context) {
-            final IconThemeData selectedIconTheme =
-                navigationBarTheme.iconTheme?.resolve(selectedState) ??
-                defaults.iconTheme!.resolve(selectedState)!;
-            final IconThemeData unselectedIconTheme =
-                navigationBarTheme.iconTheme?.resolve(unselectedState) ??
-                defaults.iconTheme!.resolve(unselectedState)!;
-            final IconThemeData disabledIconTheme =
-                navigationBarTheme.iconTheme?.resolve(disabledState) ??
-                defaults.iconTheme!.resolve(disabledState)!;
+    return _NavigationDestinationBuilder(
+      label: label,
+      tooltip: tooltip,
+      enabled: enabled,
+      buildIcon: (context) {
+        final IconThemeData selectedIconTheme =
+            navigationBarTheme.iconTheme?.resolve(selectedState) ??
+            defaults.iconTheme!.resolve(selectedState)!;
+        final IconThemeData unselectedIconTheme =
+            navigationBarTheme.iconTheme?.resolve(unselectedState) ??
+            defaults.iconTheme!.resolve(unselectedState)!;
+        final IconThemeData disabledIconTheme =
+            navigationBarTheme.iconTheme?.resolve(disabledState) ??
+            defaults.iconTheme!.resolve(disabledState)!;
 
-            final Widget selectedIconWidget = IconTheme.merge(
-              data: enabled ? selectedIconTheme : disabledIconTheme,
-              child: selectedIcon ?? icon,
-            );
-            final Widget unselectedIconWidget = IconTheme.merge(
-              data: enabled ? unselectedIconTheme : disabledIconTheme,
-              child: icon,
-            );
-            return _StatusTransitionWidgetBuilder(
-              animation: animation,
-              builder: (context, child) {
-                return animation.isForwardOrCompleted
-                    ? selectedIconWidget
-                    : unselectedIconWidget;
-              },
+        final Widget selectedIconWidget = IconTheme.merge(
+          data: enabled ? selectedIconTheme : disabledIconTheme,
+          child: selectedIcon ?? icon,
+        );
+        final Widget unselectedIconWidget = IconTheme.merge(
+          data: enabled ? unselectedIconTheme : disabledIconTheme,
+          child: icon,
+        );
+        return _StatusTransitionWidgetBuilder(
+          animation: animation,
+          builder: (context, child) {
+            final isSelected = animation.isForwardOrCompleted;
+            return FluidIconPop(
+              active: isSelected,
+              peakScale: 1.18,
+              child: isSelected ? selectedIconWidget : unselectedIconWidget,
             );
           },
-          buildLabel: (context) {
+        );
+      },
+      buildLabel: (context) {
             final TextStyle? effectiveSelectedLabelTextStyle =
                 info.labelTextStyle?.resolve(selectedState) ??
                 navigationBarTheme.labelTextStyle?.resolve(selectedState) ??
@@ -243,8 +262,6 @@ class FloatingNavigationDestination extends StatelessWidget {
               ),
             );
           },
-        ),
-      ],
     );
   }
 }
@@ -379,7 +396,7 @@ class NavigationIndicator extends StatelessWidget {
   static final _anim = Tween<double>(
     begin: .5,
     end: 1.0,
-  ).chain(CurveTween(curve: Curves.easeInOutCubicEmphasized));
+  ).chain(CurveTween(curve: AppMotion.fluidCurve));
 
   @override
   Widget build(BuildContext context) {
@@ -481,8 +498,8 @@ class _DestinationLayoutAnimationBuilder extends StatelessWidget {
       case NavigationDestinationLabelBehavior.onlyShowSelected:
         return _CurvedAnimationBuilder(
           animation: info.selectedAnimation,
-          curve: Curves.easeInOutCubicEmphasized,
-          reverseCurve: Curves.easeInOutCubicEmphasized.flipped,
+          curve: AppMotion.fluidCurve,
+          reverseCurve: AppMotion.exitCurve,
           builder: builder,
         );
     }

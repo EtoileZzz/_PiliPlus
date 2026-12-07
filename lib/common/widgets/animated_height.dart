@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:flutter/rendering.dart'
     show ClipRectLayer, LayerHandle, RenderAnimatedSize, RenderProxyBox;
@@ -26,9 +27,11 @@ class _AnimatedHeightWidgetExtState extends _AnimatedHeightWidgetState {
   @override
   Widget build(BuildContext context) {
     return AnimatedHeightExt(
-      curve: widget.curve,
-      duration: widget.duration,
-      reverseDuration: widget.reverseDuration,
+      curve: AppMotion.curve(widget.curve, context),
+      duration: AppMotion.duration(widget.duration, context),
+      reverseDuration: widget.reverseDuration != null
+          ? AppMotion.duration(widget.reverseDuration!, context)
+          : null,
       vsync: this,
       clipBehavior: widget.clipBehavior,
       expand: widget.expand,
@@ -104,7 +107,7 @@ class AnimatedHeightWidget extends StatefulWidget {
   const AnimatedHeightWidget({
     super.key,
     required this.child,
-    this.curve = Curves.linear,
+    this.curve = AppMotion.expandCurve,
     required this.duration,
     this.reverseDuration,
     this.clipBehavior = .hardEdge,
@@ -127,9 +130,11 @@ class _AnimatedHeightWidgetState extends State<AnimatedHeightWidget>
   @override
   Widget build(BuildContext context) {
     return AnimatedHeight(
-      curve: widget.curve,
-      duration: widget.duration,
-      reverseDuration: widget.reverseDuration,
+      curve: AppMotion.curve(widget.curve, context),
+      duration: AppMotion.duration(widget.duration, context),
+      reverseDuration: widget.reverseDuration != null
+          ? AppMotion.duration(widget.reverseDuration!, context)
+          : null,
       vsync: this,
       clipBehavior: widget.clipBehavior,
       expand: widget.expand,
@@ -142,7 +147,7 @@ class AnimatedHeight extends SingleChildRenderObjectWidget {
   const AnimatedHeight({
     super.key,
     required Widget super.child,
-    this.curve = Curves.linear,
+    this.curve = AppMotion.expandCurve,
     required this.duration,
     this.reverseDuration,
     required this.vsync,
@@ -190,7 +195,7 @@ class RenderAnimatedHeight extends RenderProxyBox {
     required this._vsync,
     required Duration duration,
     Duration? reverseDuration,
-    this._curve = Curves.linear,
+    this._curve = AppMotion.expandCurve,
     this._clipBehavior = .hardEdge,
     required this._expand,
   }) {
@@ -289,9 +294,12 @@ class RenderAnimatedHeight extends RenderProxyBox {
       if (_heights!.to != to) {
         _heights = (from: size.height, to: to);
       }
+      final activeCurve = (!_expand && curve == AppMotion.expandCurve)
+          ? AppMotion.collapseCurve
+          : curve;
       animatedSize = Size(
         childSize.width,
-        curve.transform(_controller.value).lerp(_heights!.from, _heights!.to),
+        activeCurve.transform(_controller.value).lerp(_heights!.from, _heights!.to),
       );
     } else {
       animatedSize = childSize;
