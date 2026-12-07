@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/grpc/audio.dart';
 import 'package:PiliPlus/grpc/bilibili/app/listener/v1.pb.dart'
@@ -40,6 +41,7 @@ import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/proxy_utils.dart';
 import 'package:PiliPlus/utils/share_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -204,7 +206,7 @@ class AudioController extends GetxController
 
     animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 200),
+      duration: AppMotion.duration(AppMotion.quick),
     );
 
     if (shutdownTimerService.isActive) {
@@ -410,6 +412,7 @@ class AudioController extends GetxController
         options: {
           if (Platform.isAndroid) 'ao': Pref.audioOutput,
           ...Pref.initBuffer(),
+          ...ProxyUtils.buildMpvNetworkOptions(),
         },
       ),
     );
@@ -418,6 +421,7 @@ class AudioController extends GetxController
       player = null;
       return;
     }
+    ProxyUtils.applyMpvNetworkOptions(player!);
     // >100% 的音量走 af 增益+限幅，避免直接放大 mpv volume 导致削波
     await setVolumeCapped(
       player,

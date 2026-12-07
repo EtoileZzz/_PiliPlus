@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
+import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/cropped_image.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
@@ -262,7 +264,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 100),
+      duration: AppMotion.duration(AppMotion.quick),
     );
     videoController = plPlayerController.videoController!;
 
@@ -1381,12 +1383,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     ? const Offset(0.0, 1.2)
                     : const Offset(0.0, 0.8),
                 child: Obx(
-                  () => AnimatedOpacity(
-                    curve: Curves.easeInOut,
-                    opacity: plPlayerController.longPressStatus.value
-                        ? 1.0
-                        : 0.0,
-                    duration: const Duration(milliseconds: 150),
+                  () => FluidHudVisibility(
+                    visible: plPlayerController.longPressStatus.value,
+                    ignoringWhenHidden: false,
                     child: Container(
                       padding: const EdgeInsets.all(6),
                       decoration: const BoxDecoration(
@@ -1420,14 +1419,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     ? const Offset(0.0, 1.2)
                     : const Offset(0.0, 0.8),
                 child: Obx(
-                  () => AnimatedOpacity(
-                    curve: Curves.easeInOut,
-                    opacity:
+                  () => FluidHudVisibility(
+                    visible:
                         plPlayerController.isSeeking.value &&
-                            plPlayerController.hoverDx == null
-                        ? 1.0
-                        : 0.0,
-                    duration: const Duration(milliseconds: 150),
+                        plPlayerController.hoverDx == null,
+                    ignoringWhenHidden: false,
                     child: Container(
                       decoration: const BoxDecoration(
                         color: Color(0x88000000),
@@ -1476,10 +1472,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             child: Obx(
               () {
                 final volume = plPlayerController.volume.value;
-                return AnimatedOpacity(
-                  curve: Curves.easeInOut,
-                  opacity: plPlayerController.volumeIndicator.value ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 150),
+                return FluidHudVisibility(
+                  visible: plPlayerController.volumeIndicator.value,
+                  ignoringWhenHidden: false,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -1525,10 +1520,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           child: Align(
             alignment: Alignment.center,
             child: Obx(
-              () => AnimatedOpacity(
-                curve: Curves.easeInOut,
-                opacity: _brightnessIndicator.value ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 150),
+              () => FluidHudVisibility(
+                visible: _brightnessIndicator.value,
+                ignoringWhenHidden: false,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -1654,13 +1648,23 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                         showRestoreScaleBtn.value = false;
                         final animController = AnimationController(
                           vsync: this,
-                          duration: const Duration(milliseconds: 255),
+                          duration: AppMotion.duration(
+                            AppMotion.standard,
+                            context,
+                          ),
                         );
                         final anim = animController.drive(
                           Matrix4Tween(
                             begin: _transformationController.value,
                             end: Matrix4.identity(),
-                          ).chain(CurveTween(curve: Curves.easeOut)),
+                          ).chain(
+                            CurveTween(
+                              curve: AppMotion.curve(
+                                AppMotion.fluidCurve,
+                                context,
+                              ),
+                            ),
+                          ),
                         );
                         void listener() {
                           _transformationController.value = anim.value;
@@ -1785,33 +1789,76 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 child: FractionalTranslation(
                   translation: const Offset(1, -0.4),
                   child: Obx(
-                    () => Offstage(
-                      offstage: !plPlayerController.showControls.value,
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          color: Color(0x45000000),
-                          borderRadius: BorderRadius.all(Radius.circular(8)),
-                        ),
-                        child: Obx(() {
-                          final controlsLock =
-                              plPlayerController.controlsLock.value;
-                          return ComBtn(
-                            tooltip: controlsLock ? '解锁' : '锁定',
-                            icon: controlsLock
-                                ? const Icon(
-                                    FontAwesomeIcons.lock,
-                                    size: 15,
-                                    color: Colors.white,
-                                  )
-                                : const Icon(
-                                    FontAwesomeIcons.lockOpen,
-                                    size: 15,
-                                    color: Colors.white,
+                    () => FluidHudVisibility(
+                      visible: plPlayerController.showControls.value,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 10,
+                        children: [
+                          DecoratedBox(
+                            decoration: const BoxDecoration(
+                              color: Color(0x45000000),
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(8),
+                              ),
+                            ),
+                            child: Obx(() {
+                              final controlsLock =
+                                  plPlayerController.controlsLock.value;
+                              return ComBtn(
+                                tooltip: controlsLock ? '解锁' : '锁定',
+                                icon: FluidIconPop(
+                                  active: controlsLock,
+                                  child: FluidAnimatedSwitcher(
+                                    enableScale: true,
+                                    child: Icon(
+                                      key: ValueKey(controlsLock),
+                                      controlsLock
+                                          ? FontAwesomeIcons.lock
+                                          : FontAwesomeIcons.lockOpen,
+                                      size: 15,
+                                      color: Colors.white,
+                                    ),
                                   ),
-                            onTap: () =>
-                                plPlayerController.onLockControl(!controlsLock),
-                          );
-                        }),
+                                ),
+                                onTap: () => plPlayerController.onLockControl(
+                                  !controlsLock,
+                                ),
+                              );
+                            }),
+                          ),
+                          if (PlatformUtils.isMobile)
+                            DecoratedBox(
+                              decoration: const BoxDecoration(
+                                color: Color(0x45000000),
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(8),
+                                ),
+                              ),
+                              child: Obx(() {
+                                final rotLock =
+                                    plPlayerController.rotationLock.value;
+                                return ComBtn(
+                                  tooltip: rotLock ? '解锁屏幕方向' : '锁定屏幕方向',
+                                  icon: FluidIconPop(
+                                    active: rotLock,
+                                    child: FluidAnimatedSwitcher(
+                                      enableScale: true,
+                                      child: Icon(
+                                        key: ValueKey(rotLock),
+                                        rotLock
+                                            ? Icons.screen_lock_rotation
+                                            : Icons.screen_rotation,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  onTap: plPlayerController.toggleRotationLock,
+                                );
+                              }),
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -1829,8 +1876,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                   alignment: Alignment.centerRight,
                   child: FractionalTranslation(
                     translation: const Offset(-1, -0.4),
-                    child: Offstage(
-                      offstage: !plPlayerController.showControls.value,
+                    child: FluidHudVisibility(
+                      visible: plPlayerController.showControls.value,
                       child: DecoratedBox(
                         decoration: const BoxDecoration(
                           color: Color(0x45000000),

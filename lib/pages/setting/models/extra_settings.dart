@@ -1,5 +1,6 @@
 import 'dart:io' show Platform, Directory;
 
+import 'package:PiliPlus/common/motion/app_dialog.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart'
@@ -9,12 +10,14 @@ import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recogniz
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart'
     show ImageGridView, ImageModel;
 import 'package:PiliPlus/http/fav.dart';
+import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
+import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
@@ -256,6 +259,7 @@ List<SettingsModel> get extraSettings => [
     switchModel: SwitchModel.split(
       defaultVal: false,
       setKey: SettingBoxKey.enableSystemProxy,
+      onChanged: _onSystemProxyChanged,
       onTap: _showProxyDialog,
     ),
   ),
@@ -280,7 +284,7 @@ List<SettingsModel> get extraSettings => [
 ];
 
 void _showDownPathDialog(BuildContext context, VoidCallback setState) {
-  showDialog(
+  showFluidDialog(
     context: context,
     builder: (context) => SimpleDialog(
       clipBehavior: Clip.hardEdge,
@@ -335,7 +339,7 @@ void _showDownPathDialog(BuildContext context, VoidCallback setState) {
 
 void _showTouchSlopDialog(BuildContext context, VoidCallback setState) {
   String initialValue = Pref.touchSlopH.toString();
-  showDialog(
+  showFluidDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('横向滑动阈值'),
@@ -377,7 +381,7 @@ Future<void> _showRefreshDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<double>(
+  final res = await showFluidDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
       title: const Text('刷新指示器高度'),
@@ -416,7 +420,7 @@ Future<void> _showFavDialog(BuildContext context) async {
       }
       final quickFavId = Pref.quickFavId;
       if (!context.mounted) return;
-      showDialog(
+      showFluidDialog(
         context: context,
         builder: (context) => AlertDialog(
           clipBehavior: Clip.hardEdge,
@@ -456,7 +460,7 @@ Future<void> _showReplyCountDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<double>(
+  final res = await showFluidDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
       title: const Text('连接重试次数'),
@@ -478,7 +482,7 @@ Future<void> _showReplyDelayDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<double>(
+  final res = await showFluidDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
       title: const Text('连接重试间隔'),
@@ -497,11 +501,16 @@ Future<void> _showReplyDelayDialog(
   }
 }
 
+void _onSystemProxyChanged(bool _) {
+  Request.resetAdapters();
+  PlPlayerController.instance?.updateNetworkProxy();
+}
+
 void _showProxyDialog(BuildContext context) {
   String systemProxyHost = Pref.systemProxyHost;
   String systemProxyPort = Pref.systemProxyPort;
 
-  showDialog(
+  showFluidDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('设置代理'),
@@ -547,12 +556,15 @@ void _showProxyDialog(BuildContext context) {
             Get.back();
             GStorage.setting.put(
               SettingBoxKey.systemProxyHost,
-              systemProxyHost,
+              systemProxyHost.trim(),
             );
             GStorage.setting.put(
               SettingBoxKey.systemProxyPort,
-              systemProxyPort,
+              systemProxyPort.trim(),
             );
+            Request.resetAdapters();
+            PlPlayerController.instance?.updateNetworkProxy();
+            SmartDialog.showToast('代理设置已生效');
           },
           child: const Text('确认'),
         ),
@@ -563,7 +575,7 @@ void _showProxyDialog(BuildContext context) {
 
 void _showCacheDialog(BuildContext context, VoidCallback setState) {
   String valueStr = '';
-  showDialog(
+  showFluidDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('最大缓存大小'),

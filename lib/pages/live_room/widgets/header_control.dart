@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/draggable_sheet/dyn.dart';
 import 'package:PiliPlus/common/widgets/marquee.dart';
@@ -449,7 +450,7 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
 }
 
 class _ExpansionTile extends ExpansionTile {
-  const _ExpansionTile({
+  _ExpansionTile({
     required super.title,
     super.initiallyExpanded,
     super.iconColor,
@@ -458,5 +459,6 @@ class _ExpansionTile extends ExpansionTile {
   }) : super(
          dense: true,
          childrenPadding: const .only(left: 20),
+         expansionAnimationStyle: AppMotion.expansionAnimationStyle,
        );
 }

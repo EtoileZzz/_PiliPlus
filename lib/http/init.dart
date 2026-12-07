@@ -7,11 +7,13 @@ import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/retry_interceptor.dart';
 import 'package:PiliPlus/http/user.dart';
+import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/accounts/account_manager/account_mgr.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/login_utils.dart';
+import 'package:PiliPlus/utils/proxy_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:brotli/brotli.dart';
@@ -29,6 +31,7 @@ class Request {
   static late AccountManager accountManager;
   static final _enableHttp2 = Pref.enableHttp2;
   static late final Dio dio;
+  static bool _dioInitialized = false;
   static Dio? _http11Dio;
   static Dio get http11Dio =>
       _http11Dio ??= _enableHttp2 ? _cloneHttp11Dio() : dio;
@@ -116,59 +119,69 @@ class Request {
   }
 
   static Timer? _networkChangeDebounce;
+  static List<ConnectivityResult>? _lastConnectivity;
 
   static void _onConnectivityChanged(List<ConnectivityResult> result) {
     if (listEquals(result, const [ConnectivityResult.none])) {
+      _lastConnectivity = result;
       return;
     }
+    if (_lastConnectivity != null && listEquals(_lastConnectivity, result)) {
+      return;
+    }
+    _lastConnectivity = List<ConnectivityResult>.of(result);
     _networkChangeDebounce?.cancel();
     _networkChangeDebounce = Timer(
       const Duration(milliseconds: 500),
-      _resetAdaptersForNetworkChange,
+      () {
+        resetAdapters();
+        PlPlayerController.instance?.onNetworkChanged();
+      },
     );
   }
 
   static void _watchConnectivity() {
-    Connectivity().onConnectivityChanged.skip(1).listen(_onConnectivityChanged);
+    try {
+      Connectivity().onConnectivityChanged.skip(1).listen(
+        _onConnectivityChanged,
+        onError: (_) {},
+      );
+    } catch (_) {}
   }
 
   static (IOHttpClientAdapter, ConnectionManager?) _createPool() {
-    final bool enableSystemProxy;
-    late final String systemProxyHost;
-    late final int? systemProxyPort;
-    if (Pref.enableSystemProxy) {
-      systemProxyHost = Pref.systemProxyHost;
-      systemProxyPort = int.tryParse(Pref.systemProxyPort);
-      enableSystemProxy = systemProxyPort != null && systemProxyHost.isNotEmpty;
-    } else {
-      enableSystemProxy = false;
-    }
+    final proxyUri = ProxyUtils.resolveHttpProxyUri();
+    final hasManualOrEnvProxy = ProxyUtils.resolveHttpProxy() != null;
+    final allowBadCert = hasManualOrEnvProxy || Pref.badCertificateCallback;
 
     final http11Adapter = IOHttpClientAdapter(
-      createHttpClient: enableSystemProxy
-          ? () => HttpClient()
-              ..idleTimeout = const Duration(seconds: 15)
-              ..autoUncompress = false
-              ..findProxy = ((_) => 'PROXY $systemProxyHost:$systemProxyPort')
-              ..badCertificateCallback = (cert, host, port) => true
-          : () => HttpClient()
-              ..idleTimeout = const Duration(seconds: 15)
-              ..autoUncompress = false, // Http2Adapter没有自动解压, 统一行为
+      createHttpClient: () {
+        final client = HttpClient()
+          ..idleTimeout = const Duration(seconds: 15)
+          ..autoUncompress = false; // Http2Adapter没有自动解压, 统一行为
+        if (proxyUri != null) {
+          client.findProxy = (uri) =>
+              ProxyUtils.formatDartProxyDirective(targetUri: uri);
+        }
+        if (allowBadCert) {
+          client.badCertificateCallback = (cert, host, port) => true;
+        }
+        return client;
+      },
     );
 
     final connectionManager = _enableHttp2
         ? ConnectionManager(
             idleTimeout: const Duration(seconds: 15),
-            onClientCreate: enableSystemProxy
-                ? (_, config) => config
-                    ..proxy = Uri(
-                      scheme: 'http',
-                      host: systemProxyHost,
-                      port: systemProxyPort,
-                    )
-                    ..onBadCertificate = (_) => true
-                : Pref.badCertificateCallback
-                ? (_, config) => config.onBadCertificate = (_) => true
+            onClientCreate: (proxyUri != null || allowBadCert)
+                ? (_, config) {
+                    if (proxyUri != null) {
+                      config.proxy = proxyUri;
+                    }
+                    if (allowBadCert) {
+                      config.onBadCertificate = (_) => true;
+                    }
+                  }
                 : null,
           )
         : null;
@@ -176,7 +189,10 @@ class Request {
   }
 
   @pragma('vm:notify-debugger-on-exception')
-  static void _resetAdaptersForNetworkChange() {
+  static void resetAdapters() {
+    if (!_dioInitialized) {
+      return;
+    }
     try {
       final (h11, connectionManager) = _createPool();
       if (connectionManager != null) {
@@ -222,6 +238,7 @@ class Request {
       ..httpClientAdapter = _enableHttp2
           ? Http2Adapter(connectionManager, fallbackAdapter: h11)
           : h11;
+    _dioInitialized = true;
 
     // 先于其他Interceptor
     if (Pref.retryCount != 0) {
@@ -247,7 +264,7 @@ class Request {
         return status != null && status >= 200 && status < 300;
       };
 
-    if (Platform.isIOS) _watchConnectivity();
+    _watchConnectivity();
   }
 
   /*

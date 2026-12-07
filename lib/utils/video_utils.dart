@@ -15,6 +15,13 @@ abstract final class VideoUtils {
 
   static const _proxyTf = 'proxy-tf-all-ws.bilivideo.com';
 
+  static const List<CDNService> _overseasFallbackCdns = [
+    CDNService.aliov,
+    CDNService.cosov,
+    CDNService.hwov,
+    CDNService.hk_bcache,
+  ];
+
   static final _mirrorRegex = RegExp(
     r'^https?://(?:upos-\w+-(?!302)\w+|(?:upos|proxy)-tf-[^/]+)\.(?:bilivideo|akamaized)\.(?:com|net)/upgcxcode',
   );
@@ -22,6 +29,19 @@ abstract final class VideoUtils {
   static final _mCdnTfRegex = RegExp(
     r'^https?://(?:(?:(?:\d{1,3}\.){3}\d{1,3}|[^/]+\.mcdn\.bilivideo\.(?:com|cn|net))(?:\:\d{1,5})?/v\d/resource)',
   );
+
+  static bool isAkamaiOrSignedUrl(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri != null) {
+      final host = uri.host;
+      if (host == CDNService.akamai.host ||
+          host.endsWith('.akamaized.net') ||
+          uri.queryParameters.containsKey('hdnts')) {
+        return true;
+      }
+    }
+    return url.contains('hdnts=');
+  }
 
   static String getCdnUrl(
     Iterable<String> urls, {
@@ -47,11 +67,20 @@ abstract final class VideoUtils {
 
     String? mcdnTf;
     String? mcdnUpgcxcode;
+    String? akamaiFallback;
 
     String last = '';
     for (final url in urls) {
       last = url;
       if (_mirrorRegex.hasMatch(url)) {
+        if (isAkamaiOrSignedUrl(url)) {
+          if (defaultCDNService == CDNService.backupUrl ||
+              (isAudio && disableAudioCDN)) {
+            return url;
+          }
+          akamaiFallback ??= url;
+          continue;
+        }
         final uri = Uri.parse(url);
         if (uri.queryParameters['os'] == 'mcdn') {
           // upos-sz-mirrorcoso1.bilivideo.com os=mcdn
@@ -72,6 +101,14 @@ abstract final class VideoUtils {
 
       // upos-\w*-302.* & bcache & mcdn host but upgcxcode path
       if (url.contains('/upgcxcode/')) {
+        if (isAkamaiOrSignedUrl(url)) {
+          if (defaultCDNService == CDNService.backupUrl ||
+              (isAudio && disableAudioCDN)) {
+            return url;
+          }
+          akamaiFallback ??= url;
+          continue;
+        }
         mcdnUpgcxcode = url;
         continue;
       }
@@ -91,22 +128,104 @@ abstract final class VideoUtils {
       }
     }
 
-    return mcdnUpgcxcode == null
-        ? mcdnTf == null
-              ? last
-              : Uri(
-                  scheme: 'https',
-                  host: _proxyTf,
-                  queryParameters: {'url': mcdnTf},
-                ).toString()
-        : Uri.parse(mcdnUpgcxcode)
-              .replace(host: defaultCDNService.host ?? CDNService.ali.host)
-              .toString();
+    if (mcdnUpgcxcode != null) {
+      return Uri.parse(mcdnUpgcxcode)
+          .replace(host: defaultCDNService.host ?? CDNService.ali.host)
+          .toString();
+    }
+    if (akamaiFallback != null) {
+      return akamaiFallback;
+    }
+    return mcdnTf == null
+        ? last
+        : Uri(
+            scheme: 'https',
+            host: _proxyTf,
+            queryParameters: {'url': mcdnTf},
+          ).toString();
+  }
+
+  static List<String> getCdnUrlCandidates(
+    Iterable<String> urls, {
+    CDNService? defaultCDNService,
+    bool isAudio = false,
+  }) {
+    if (urls.isEmpty) {
+      return const [];
+    }
+
+    final candidates = <String>{}
+      ..add(
+        getCdnUrl(
+          urls,
+          defaultCDNService: defaultCDNService,
+          isAudio: isAudio,
+        ),
+      )
+      ..addAll(urls);
+
+    Uri? rewritableUri;
+    for (final url in urls) {
+      if (isAkamaiOrSignedUrl(url)) {
+        continue;
+      }
+      if (_mirrorRegex.hasMatch(url)) {
+        final uri = Uri.parse(url);
+        if (uri.queryParameters['os'] != 'mcdn') {
+          rewritableUri = uri;
+          break;
+        }
+      } else if (url.contains('/upgcxcode/')) {
+        rewritableUri = Uri.tryParse(url);
+        if (rewritableUri != null) {
+          break;
+        }
+      }
+    }
+
+    if (rewritableUri != null && !(isAudio && disableAudioCDN)) {
+      for (final cdn in _overseasFallbackCdns) {
+        if (cdn.host case final host?) {
+          candidates.add(rewritableUri.replace(host: host).toString());
+        }
+      }
+    }
+
+    for (final url in urls) {
+      if (_mCdnTfRegex.hasMatch(url)) {
+        candidates.add(
+          Uri(
+            scheme: 'https',
+            host: _proxyTf,
+            queryParameters: {'url': url},
+          ).toString(),
+        );
+      }
+    }
+
+    return candidates.toList(growable: false);
   }
 
   static String getLiveCdnUrl(CodecItem e, {int index = 0}) {
     final urlInfo = e.urlInfo.getOrFirst(index);
     return (liveCdnUrl ?? urlInfo.host) + e.baseUrl + urlInfo.extra;
+  }
+
+  static List<String> getLiveCdnUrlCandidates(
+    CodecItem e, {
+    int startIndex = 0,
+  }) {
+    if (e.urlInfo.isEmpty) {
+      return const [];
+    }
+    final candidates = <String>{}..add(getLiveCdnUrl(e, index: startIndex));
+    final count = e.urlInfo.length;
+    final safeStart = startIndex < count ? startIndex : 0;
+    for (int offset = 0; offset < count; offset++) {
+      final info = e.urlInfo[(safeStart + offset) % count];
+      candidates.add(info.host + e.baseUrl + info.extra);
+    }
+    return candidates.toList(growable: false);
   }
 
   static VideoDecodeFormatType selectCodec(

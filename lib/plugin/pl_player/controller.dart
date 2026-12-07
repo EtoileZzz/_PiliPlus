@@ -5,6 +5,7 @@ import 'dart:math' show max, min;
 import 'dart:ui' as ui;
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -37,6 +38,7 @@ import 'package:PiliPlus/utils/asset_utils.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
+import 'package:PiliPlus/utils/proxy_utils.dart';
 import 'package:PiliPlus/utils/extension/box_ext.dart';
 import 'package:PiliPlus/utils/extension/native_geometry_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -52,7 +54,6 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:archive/archive.dart' show getCrc32;
 import 'package:canvas_danmaku/canvas_danmaku.dart';
-import 'package:easy_debounce/easy_throttle.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart'
     show DeviceOrientation, HapticFeedback, KeyDownEvent;
@@ -126,6 +127,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   final RxBool longPressStatus = false.obs;
 
   final RxBool controlsLock = false.obs;
+
+  final RxBool rotationLock = false.obs;
+
+  final RxBool isOrientationTransitioning = false.obs;
 
   final RxBool isFullScreen = false.obs;
   bool isLive = false;
@@ -611,7 +616,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   void _onOrientationChanged(OrientationParams param) {
     _orientation = param.orientation;
     if (Platform.isIOS && !visible) return;
-    if (controlsLock.value) return;
+    if (controlsLock.value || rotationLock.value) return;
     final orientation = param.orientation;
     final isFullScreen = this.isFullScreen.value;
     if (checkIsAutoRotate &&
@@ -693,6 +698,96 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   bool _processing = false;
   bool get processing => _processing;
+
+  Future<bool> Function(String error)? onSourceError;
+  bool _isRecoveringSource = false;
+  DataSource? _lastRecoveredSource;
+  DateTime? _lastSourceErrorAt;
+
+  void updateNetworkProxy() {
+    if (_videoPlayerController case final player? when !player.disposed) {
+      ProxyUtils.applyMpvNetworkOptions(player);
+    }
+  }
+
+  Future<void> onNetworkChanged() async {
+    updateNetworkProxy();
+    if (_videoPlayerController != null &&
+        dataSource is NetworkSource &&
+        (isBuffering.value || dataStatus.value == DataStatus.error)) {
+      await _handleSourceError('network_changed');
+    }
+  }
+
+  bool _isNetworkOrSourceError(String event) {
+    return event.startsWith('Failed to open http://') ||
+        event.startsWith('Failed to open https://') ||
+        event.startsWith('Failed to open edl://') ||
+        event.startsWith('Can not open external file http') ||
+        event.startsWith('tcp: ffurl_read returned') ||
+        event.startsWith('tls:') ||
+        event.startsWith('http:') ||
+        event.startsWith('ffmpeg: https:') ||
+        event.startsWith('ffmpeg: http:') ||
+        event.contains('timed out') ||
+        event.contains('Connection reset') ||
+        event.contains('Connection refused') ||
+        event.contains('Failed to resolve') ||
+        event.contains('403 Forbidden') ||
+        event.contains('404 Not Found') ||
+        event.contains('502 Bad Gateway') ||
+        event.contains('503 Service Unavailable') ||
+        event.contains('Error number -') ||
+        event.contains('Protocol not found');
+  }
+
+  Future<void> _handleSourceError(String event) async {
+    if (_isRecoveringSource ||
+        _processing ||
+        _playerCount == 0 ||
+        dataSource is FileSource) {
+      return;
+    }
+    final currentSource = dataSource;
+    final now = DateTime.now();
+    if (event != 'network_changed' &&
+        identical(_lastRecoveredSource, currentSource) &&
+        _lastSourceErrorAt != null &&
+        now.difference(_lastSourceErrorAt!) <
+            const Duration(milliseconds: 1500)) {
+      return;
+    }
+    _lastRecoveredSource = currentSource;
+    _lastSourceErrorAt = now;
+    _isRecoveringSource = true;
+    try {
+      updateNetworkProxy();
+      final handler = onSourceError;
+      if (handler != null) {
+        final handled = await handler(event);
+        if (handled) {
+          return;
+        }
+      }
+      await Future.delayed(const Duration(milliseconds: 1500));
+      if (_playerCount == 0 ||
+          _processing ||
+          dataSource is FileSource ||
+          (playerStatus.isPlaying &&
+              !isBuffering.value &&
+              buffered.value > 0)) {
+        return;
+      }
+      SmartDialog.showToast(
+        isLive ? '直播流连接中断，重试中' : '视频链接打开失败，重试中',
+        displayTime: const Duration(milliseconds: 500),
+      );
+      await refreshPlayer();
+    } catch (_) {
+    } finally {
+      _isRecoveringSource = false;
+    }
+  }
 
   // offline
   bool get isFileSource => dataSource is FileSource;
@@ -845,6 +940,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     final opt = {
       'video-sync': Pref.videoSync,
       if (Platform.isAndroid) 'ao': Pref.audioOutput,
+      ...ProxyUtils.buildMpvNetworkOptions(),
     };
     final autosync = Pref.autosync;
     if (autosync != '0') {
@@ -857,6 +953,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         options: opt,
       ),
     );
+    ProxyUtils.applyMpvNetworkOptions(player);
 
     // >100% 的音量走 af 增益+限幅，避免直接放大 mpv volume 导致削波
     await setVolumeCapped(
@@ -1122,38 +1219,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
             event.startsWith("Failed to open file")) {
           return;
         }
-        if (isLive) {
-          if (event.startsWith('tcp: ffurl_read returned ') ||
-              event.startsWith("Failed to open https://") ||
-              event.startsWith("Can not open external file https://")) {
-            Timer(const Duration(milliseconds: 3000), refreshPlayer);
-          }
-          return;
-        }
-        if (event.startsWith("Failed to open https://") ||
-            event.startsWith("Can not open external file https://") ||
-            //tcp: ffurl_read returned 0xdfb9b0bb
-            //tcp: ffurl_read returned 0xffffff99
-            event.startsWith('tcp: ffurl_read returned ')) {
-          EasyThrottle.throttle(
-            'controllerStream.error.listen',
-            const Duration(milliseconds: 10000),
-            () => Timer(const Duration(milliseconds: 3000), () {
-              // if (kDebugMode) {
-              //   debugPrint("isBuffering.value: ${isBuffering.value}");
-              // }
-              // if (kDebugMode) {
-              //   debugPrint("_buffered.value: ${_buffered.value}");
-              // }
-              if (isBuffering.value && buffered.value == 0) {
-                SmartDialog.showToast(
-                  '视频链接打开失败，重试中',
-                  displayTime: const Duration(milliseconds: 500),
-                );
-                refreshPlayer();
-              }
-            }),
-          );
+        if (_isNetworkOrSourceError(event)) {
+          _handleSourceError(event);
         } else if (event.startsWith('Could not open codec')) {
           SmartDialog.showToast('无法加载解码器, $event，可能会切换至软解');
         } else if (!onlyPlayAudio.value) {
@@ -1461,10 +1528,49 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late final horizontalScreen = Pref.horizontalScreen;
   late final removeSafeArea = Pref.removeSafeArea;
 
+  void toggleRotationLock() {
+    feedBack();
+    final next = !rotationLock.value;
+    rotationLock.value = next;
+    SmartDialog.showToast(next ? '已锁定屏幕方向' : '已解锁屏幕方向');
+  }
+
+  Future<void> toggleFullScreenOrientation({
+    required bool currentlyPortrait,
+  }) async {
+    if (!PlatformUtils.isMobile || _fsProcessing) return;
+    _fsProcessing = true;
+    try {
+      if (!AppMotion.isDisabled()) {
+        isOrientationTransitioning.value = true;
+        await Future<void>.delayed(AppMotion.duration(AppMotion.instant));
+      }
+      if (currentlyPortrait) {
+        if (Platform.isAndroid && _orientation == .landscapeRight) {
+          await landscapeRightMode();
+        } else {
+          await landscapeLeftMode();
+        }
+      } else {
+        await portraitUpMode();
+      }
+    } finally {
+      _fsProcessing = false;
+      if (isOrientationTransitioning.value) {
+        Future<void>.delayed(AppMotion.duration(AppMotion.instant), () {
+          isOrientationTransitioning.value = false;
+        });
+      }
+    }
+  }
+
   Future<void>? changeOrientation({
     required bool isVertical,
     DeviceOrientation? orientation,
   }) {
+    if (orientation == null && (rotationLock.value || controlsLock.value)) {
+      return null;
+    }
     if (orientation == null && (mode == .none || mode == .gravity)) {
       return null;
     }
@@ -1506,7 +1612,20 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (_fsProcessing) return;
     _fsProcessing = true;
     this.isManualFS = isManualFS;
+    final willRotate = PlatformUtils.isMobile &&
+        !inAppFullScreen &&
+        !rotationLock.value &&
+        mode != .none &&
+        mode != .gravity &&
+        (orientation != null ||
+            (mode != .vertical &&
+                !(mode == .auto && isVertical) &&
+                !(mode == .ratio && (isVertical || screenRatio < kScreenRatio))));
     try {
+      if (willRotate && !AppMotion.isDisabled()) {
+        isOrientationTransitioning.value = true;
+        await Future<void>.delayed(AppMotion.duration(AppMotion.instant));
+      }
       if (status) {
         if (PlatformUtils.isMobile) {
           hideSystemBar();
@@ -1533,6 +1652,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     } finally {
       _setFullScreen(status);
       _fsProcessing = false;
+      if (isOrientationTransitioning.value) {
+        Future<void>.delayed(AppMotion.duration(AppMotion.instant), () {
+          isOrientationTransitioning.value = false;
+        });
+      }
     }
   }
 
@@ -1689,6 +1813,12 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     _removeListeners();
     _positionListeners.clear();
     _statusListeners.clear();
+    onSourceError = null;
+    _isRecoveringSource = false;
+    _lastRecoveredSource = null;
+    _lastSourceErrorAt = null;
+    isOrientationTransitioning.value = false;
+    rotationLock.value = false;
     _stopWakeLockTimer();
     WakelockPlus.disable();
     if (kDebugMode) {

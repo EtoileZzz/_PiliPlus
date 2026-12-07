@@ -3,9 +3,12 @@ import 'dart:convert' show jsonDecode;
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/motion/app_dialog.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/controller.dart';
 import 'package:PiliPlus/http/constants.dart';
+import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/live.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/video.dart';
@@ -126,6 +129,7 @@ class LiveRoomController extends GetxController
     if (videoUrl == null) {
       return null;
     }
+    plPlayerController.onSourceError = _sourceErrorHandler;
     return plPlayerController.setDataSource(
       NetworkSource(videoSource: videoUrl!, audioSource: null),
       isLive: true,
@@ -135,7 +139,13 @@ class LiveRoomController extends GetxController
     );
   }
 
-  Future<void> queryLiveUrl({bool autoFullScreenFlag = false}) async {
+  Future<void> queryLiveUrl({
+    bool autoFullScreenFlag = false,
+    bool fromRetry = false,
+  }) async {
+    if (!fromRetry) {
+      _hasRetriedLiveOnError = false;
+    }
     currentQn.value ??= .fromCode(
       await ConnectivityUtils.isWiFi
           ? Pref.liveQuality
@@ -192,6 +202,31 @@ class LiveRoomController extends GetxController
   int formatIndex = 0;
   int codecIndex = 0;
   int liveUrlIndex = 0;
+  List<String> _liveUrlCandidates = const [];
+  int _liveCandidateIndex = 0;
+  bool _hasRetriedLiveOnError = false;
+  late final Future<bool> Function(String) _sourceErrorHandler =
+      _onLiveSourceError;
+
+  Future<bool> _onLiveSourceError(String error) async {
+    if (isClosed) {
+      return false;
+    }
+    if (_liveCandidateIndex + 1 < _liveUrlCandidates.length) {
+      _liveCandidateIndex++;
+      videoUrl = _liveUrlCandidates[_liveCandidateIndex];
+      await playerInit(autoplay: true);
+      return true;
+    }
+    if (!_hasRetriedLiveOnError) {
+      _hasRetriedLiveOnError = true;
+      Request.resetAdapters();
+      plPlayerController.updateNetworkProxy();
+      await queryLiveUrl(fromRetry: true);
+      return true;
+    }
+    return false;
+  }
 
   void _initStreamIndex() {
     final pref = Pref.liveStream;
@@ -240,7 +275,14 @@ class LiveRoomController extends GetxController
     acceptQnList = item.acceptQn;
     // 以服务端返回的码率为准
     currentQn.value = item.currentQn;
-    videoUrl = VideoUtils.getLiveCdnUrl(item, index: liveUrlIndex);
+    _liveUrlCandidates = VideoUtils.getLiveCdnUrlCandidates(
+      item,
+      startIndex: liveUrlIndex,
+    );
+    _liveCandidateIndex = 0;
+    videoUrl = _liveUrlCandidates.isNotEmpty
+        ? _liveUrlCandidates.first
+        : VideoUtils.getLiveCdnUrl(item, index: liveUrlIndex);
     return playerInit()?.whenComplete(_startSizeSub);
   }
 
@@ -257,7 +299,7 @@ class LiveRoomController extends GetxController
   }
 
   void _showDialog(String title) {
-    showDialog(
+    showFluidDialog(
       context: Get.context!,
       builder: (_) => AlertDialog(
         title: Text(title),
@@ -287,6 +329,9 @@ class LiveRoomController extends GetxController
 
   @override
   void onClose() {
+    if (identical(plPlayerController.onSourceError, _sourceErrorHandler)) {
+      plPlayerController.onSourceError = null;
+    }
     stopService();
     super.onClose();
   }

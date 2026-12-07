@@ -4,6 +4,8 @@ import 'dart:io' show Platform, File;
 import 'dart:math' show min;
 import 'dart:ui';
 
+import 'package:PiliPlus/common/motion/app_dialog.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
@@ -91,7 +93,13 @@ class VideoDetailController extends GetxController
   int? seasonId;
   int? pgcType;
   late final String heroTag;
+  late final String? coverHeroTag;
   late final RxString cover;
+  final RxBool firstFrameRendered = false.obs;
+  Timer? _coverRevealTimer;
+  StreamSubscription<Duration>? _firstFramePosSub;
+  ValueNotifier<Rect?>? _firstFrameRectListenable;
+  VoidCallback? _firstFrameRectListener;
 
   // 视频类型 默认投稿视频
   late final VideoType videoType;
@@ -138,6 +146,84 @@ class VideoDetailController extends GetxController
   late VideoItem firstVideo;
   String? videoUrl;
   String? audioUrl;
+  List<String> _videoUrlCandidates = const [];
+  int _videoCandidateIndex = 0;
+  List<String> _audioUrlCandidates = const [];
+  int _audioCandidateIndex = 0;
+  bool _hasRetriedQueryOnError = false;
+  late final Future<bool> Function(String) _sourceErrorHandler =
+      _onPlayerSourceError;
+
+  Future<bool> _onPlayerSourceError(String error) async {
+    if (isClosed || isFileSource) {
+      return false;
+    }
+    final currentPos = plPlayerController.videoPlayerController?.state.position;
+    if (currentPos != null && currentPos > Duration.zero) {
+      playedTime = currentPos;
+    }
+
+    final currentAudioHost = Uri.tryParse(audioUrl ?? '')?.host;
+    final currentVideoHost = Uri.tryParse(videoUrl ?? '')?.host;
+    final isAudioSpecificError =
+        currentAudioHost != null &&
+        currentAudioHost.isNotEmpty &&
+        currentAudioHost != currentVideoHost &&
+        error.contains(currentAudioHost);
+
+    if (isAudioSpecificError &&
+        _audioCandidateIndex + 1 < _audioUrlCandidates.length) {
+      _audioCandidateIndex++;
+      audioUrl = _audioUrlCandidates[_audioCandidateIndex];
+      SmartDialog.showToast(
+        '音频线路加载失败，正在切换备用线路',
+        displayTime: const Duration(milliseconds: 800),
+      );
+      await playerInit(autoplay: true);
+      return true;
+    }
+
+    if (_videoCandidateIndex + 1 < _videoUrlCandidates.length) {
+      final failedHost = currentVideoHost;
+      _videoCandidateIndex++;
+      videoUrl = _videoUrlCandidates[_videoCandidateIndex];
+      if (_audioCandidateIndex + 1 < _audioUrlCandidates.length &&
+          failedHost != null &&
+          currentAudioHost == failedHost) {
+        _audioCandidateIndex++;
+        audioUrl = _audioUrlCandidates[_audioCandidateIndex];
+      }
+      SmartDialog.showToast(
+        '当前线路加载失败，正在切换备用线路',
+        displayTime: const Duration(milliseconds: 800),
+      );
+      await playerInit(autoplay: true);
+      return true;
+    }
+
+    if (_audioCandidateIndex + 1 < _audioUrlCandidates.length) {
+      _audioCandidateIndex++;
+      audioUrl = _audioUrlCandidates[_audioCandidateIndex];
+      SmartDialog.showToast(
+        '音频线路加载失败，正在切换备用线路',
+        displayTime: const Duration(milliseconds: 800),
+      );
+      await playerInit(autoplay: true);
+      return true;
+    }
+
+    if (!_hasRetriedQueryOnError) {
+      _hasRetriedQueryOnError = true;
+      Request.resetAdapters();
+      plPlayerController.updateNetworkProxy();
+      SmartDialog.showToast('视频加载失败，正在重新获取播放地址');
+      await queryVideoUrl(fromReset: true);
+      return true;
+    }
+
+    return false;
+  }
+
   Duration? defaultST;
   Duration? playedTime;
   String playedTimePos(bool hasParams) {
@@ -202,7 +288,7 @@ class VideoDetailController extends GetxController
   AnimationController get animationController =>
       animController ??= (AnimationController(
         vsync: this,
-        duration: const Duration(milliseconds: 200),
+        duration: AppMotion.duration(AppMotion.standard),
       )..addListener(_animListener));
 
   void refreshPage() {
@@ -217,16 +303,18 @@ class VideoDetailController extends GetxController
   }
 
   void _calcAnimHeight() {
+    final t = animationController.value;
     if (isExpanding) {
+      final curved = AppMotion.curve(AppMotion.expandCurve).transform(t);
       animHeight = clampDouble(
-        videoHeight * animationController.value,
+        videoHeight * curved,
         kToolbarHeight,
         videoHeight,
       );
     } else if (isCollapsing) {
+      final curved = AppMotion.curve(AppMotion.collapseCurve).transform(t);
       animHeight = clampDouble(
-        maxVideoHeight -
-            (maxVideoHeight - minVideoHeight) * animationController.value,
+        maxVideoHeight - (maxVideoHeight - minVideoHeight) * curved,
         minVideoHeight,
         maxVideoHeight,
       );
@@ -239,7 +327,9 @@ class VideoDetailController extends GetxController
 
   bool _needAnimOnDimensionChanged(bool isVertical) {
     if (isFullScreen) {
-      if (PlatformUtils.isMobile) {
+      if (PlatformUtils.isMobile &&
+          !plPlayerController.rotationLock.value &&
+          !plPlayerController.controlsLock.value) {
         plPlayerController.changeOrientation(isVertical: isVertical);
       }
       return false;
@@ -415,6 +505,7 @@ class VideoDetailController extends GetxController
     seasonId = args['seasonId'];
     pgcType = args['pgcType'];
     heroTag = args['heroTag'];
+    coverHeroTag = args['coverHeroTag'] as String?;
     cover = RxString(args['cover'] ?? '');
     isVertical = RxBool(args['isVertical'] ?? false);
 
@@ -721,13 +812,18 @@ class VideoDetailController extends GetxController
     final currentVideoQa = this.currentVideoQa.value;
     if (currentVideoQa == null) return;
     _autoPlay.value = true;
+    _hasRetriedQueryOnError = false;
     playedTime = plPlayerController.videoPlayerController?.state.position;
     plPlayerController
       ..isBuffering.value = false
       ..buffered.value = 0;
 
     firstVideo = findVideoByQa(currentVideoQa.code, setCodecs: true);
-    videoUrl = VideoUtils.getCdnUrl(firstVideo.playUrls);
+    _videoUrlCandidates = VideoUtils.getCdnUrlCandidates(firstVideo.playUrls);
+    _videoCandidateIndex = 0;
+    videoUrl = _videoUrlCandidates.isNotEmpty
+        ? _videoUrlCandidates.first
+        : VideoUtils.getCdnUrl(firstVideo.playUrls);
 
     /// 根据currentAudioQa 重新设置audioUrl
     if (currentAudioQa != null) {
@@ -735,7 +831,14 @@ class VideoDetailController extends GetxController
         (i) => i.id == currentAudioQa!.code,
         orElse: () => data.dash!.audio!.first,
       );
-      audioUrl = VideoUtils.getCdnUrl(firstAudio.playUrls, isAudio: true);
+      _audioUrlCandidates = VideoUtils.getCdnUrlCandidates(
+        firstAudio.playUrls,
+        isAudio: true,
+      );
+      _audioCandidateIndex = 0;
+      audioUrl = _audioUrlCandidates.isNotEmpty
+          ? _audioUrlCandidates.first
+          : VideoUtils.getCdnUrl(firstAudio.playUrls, isAudio: true);
     }
 
     playerInit();
@@ -761,6 +864,9 @@ class VideoDetailController extends GetxController
     Duration? seek = defaultST ?? playedTime;
     if (seek == .zero) seek = null;
     seek ??= getFirstSegment();
+    if (!isFileSource) {
+      plPlayerController.onSourceError = _sourceErrorHandler;
+    }
     await plPlayerController.setDataSource(
       isFileSource
           ? FileSource(
@@ -788,6 +894,7 @@ class VideoDetailController extends GetxController
       videoType: videoType,
       onInit: () {
         videoState.value = true;
+        _armFirstFrameDetector();
         setSubtitle(vttSubtitlesIndex.value);
       },
       width: firstVideo.width,
@@ -877,6 +984,9 @@ class VideoDetailController extends GetxController
 
   @pragma('vm:prefer-inline')
   Future<void> _queryVideoUrl(bool fromReset, bool autoFullScreenFlag) async {
+    if (!fromReset) {
+      _hasRetriedQueryOnError = false;
+    }
     if (plPlayerController.enableSponsorBlock && isBlock && !fromReset) {
       querySponsorBlock(bvid: bvid, cid: cid.value);
     }
@@ -939,11 +1049,21 @@ class VideoDetailController extends GetxController
               sb.write('%${video.length}%$video,length=${i.length! / 1000};');
             }
             videoUrl = sb.toString();
+            _videoUrlCandidates = const [];
+            _videoCandidateIndex = 0;
           } else {
-            videoUrl = VideoUtils.getCdnUrl(durl.single.playUrls);
+            _videoUrlCandidates = VideoUtils.getCdnUrlCandidates(
+              durl.single.playUrls,
+            );
+            _videoCandidateIndex = 0;
+            videoUrl = _videoUrlCandidates.isNotEmpty
+                ? _videoUrlCandidates.first
+                : VideoUtils.getCdnUrl(durl.single.playUrls);
           }
 
           audioUrl = '';
+          _audioUrlCandidates = const [];
+          _audioCandidateIndex = 0;
 
           // 实际为FLV/MP4格式，但已被淘汰，这里仅做兜底处理
           final videoQuality = VideoQuality.fromFormat(
@@ -998,7 +1118,11 @@ class VideoDetailController extends GetxController
       currentDecodeFormats = targetDecode;
       currentVideoQa.value = VideoQuality.fromCode(targetQuality);
       _setVideoHeight();
-      videoUrl = VideoUtils.getCdnUrl(firstVideo.playUrls);
+      _videoUrlCandidates = VideoUtils.getCdnUrlCandidates(firstVideo.playUrls);
+      _videoCandidateIndex = 0;
+      videoUrl = _videoUrlCandidates.isNotEmpty
+          ? _videoUrlCandidates.first
+          : VideoUtils.getCdnUrl(firstVideo.playUrls);
 
       AudioItem? firstAudio;
       final audioList = dash.audio;
@@ -1007,9 +1131,18 @@ class VideoDetailController extends GetxController
           audioList,
           plPlayerController.cacheAudioQa,
         );
-        audioUrl = VideoUtils.getCdnUrl(firstAudio.playUrls, isAudio: true);
+        _audioUrlCandidates = VideoUtils.getCdnUrlCandidates(
+          firstAudio.playUrls,
+          isAudio: true,
+        );
+        _audioCandidateIndex = 0;
+        audioUrl = _audioUrlCandidates.isNotEmpty
+            ? _audioUrlCandidates.first
+            : VideoUtils.getCdnUrl(firstAudio.playUrls, isAudio: true);
         currentAudioQa = AudioQuality.fromCode(firstAudio.id);
       } else {
+        _audioUrlCandidates = const [];
+        _audioCandidateIndex = 0;
         audioUrl = '';
       }
       await initPlayerIfNeeded(autoFullScreenFlag);
@@ -1289,8 +1422,73 @@ class VideoDetailController extends GetxController
     }
   }
 
+  void _clearFirstFrameDetector() {
+    _coverRevealTimer?.cancel();
+    _coverRevealTimer = null;
+    _firstFramePosSub?.cancel();
+    _firstFramePosSub = null;
+    if (_firstFrameRectListenable != null && _firstFrameRectListener != null) {
+      _firstFrameRectListenable!.removeListener(_firstFrameRectListener!);
+    }
+    _firstFrameRectListenable = null;
+    _firstFrameRectListener = null;
+  }
+
+  void _markFirstFrameRendered() {
+    _hasRetriedQueryOnError = false;
+    if (!firstFrameRendered.value) {
+      firstFrameRendered.value = true;
+    }
+    _clearFirstFrameDetector();
+  }
+
+  void _armFirstFrameDetector() {
+    _clearFirstFrameDetector();
+    if (!_autoPlay.value || isFileSource) {
+      firstFrameRendered.value = true;
+      return;
+    }
+    final rectNotifier = plPlayerController.videoController?.rect;
+    final currentRect = rectNotifier?.value;
+    if (currentRect != null &&
+        currentRect.width > 0 &&
+        currentRect.height > 0) {
+      _markFirstFrameRendered();
+      return;
+    }
+    if (rectNotifier != null) {
+      void onRectChanged() {
+        final rect = rectNotifier.value;
+        if (rect != null && rect.width > 0 && rect.height > 0) {
+          _markFirstFrameRendered();
+        }
+      }
+
+      _firstFrameRectListenable = rectNotifier;
+      _firstFrameRectListener = onRectChanged;
+      rectNotifier.addListener(onRectChanged);
+    }
+    final posStream = plPlayerController.videoPlayerController?.stream.position;
+    if (posStream != null) {
+      _firstFramePosSub = posStream.listen((pos) {
+        if (pos > Duration.zero) {
+          _markFirstFrameRendered();
+        }
+      });
+    }
+    _coverRevealTimer = Timer(
+      const Duration(milliseconds: 2500),
+      _markFirstFrameRendered,
+    );
+  }
+
   @override
   void onClose() {
+    if (identical(plPlayerController.onSourceError, _sourceErrorHandler)) {
+      plPlayerController.onSourceError = null;
+    }
+    _clearFirstFrameDetector();
+    firstFrameRendered.close();
     cid.close();
     if (isFileSource) {
       cacheLocalProgress();
@@ -1308,6 +1506,8 @@ class VideoDetailController extends GetxController
   }
 
   void onReset({bool isStein = false}) {
+    _clearFirstFrameDetector();
+    firstFrameRendered.value = false;
     if (isFileSource) {
       cacheLocalProgress();
     }
@@ -1316,6 +1516,11 @@ class VideoDetailController extends GetxController
     defaultST = null;
     videoUrl = null;
     audioUrl = null;
+    _videoUrlCandidates = const [];
+    _videoCandidateIndex = 0;
+    _audioUrlCandidates = const [];
+    _audioCandidateIndex = 0;
+    _hasRetriedQueryOnError = false;
 
     // danmaku
     savedDanmaku = null;
@@ -1522,7 +1727,7 @@ class VideoDetailController extends GetxController
       final targetCid = isUgc ? ugcIntroCtr.seasonCid ?? cid.value : cid.value;
       final index = episodes.indexWhere((e) => e.cid == targetCid);
 
-      showModalBottomSheet(
+      showFluidBottomSheet(
         context: context,
         useSafeArea: true,
         isScrollControlled: true,
@@ -1575,7 +1780,7 @@ class VideoDetailController extends GetxController
         border: const OutlineInputBorder(),
       ),
     );
-    showDialog(
+    showFluidDialog(
       context: Get.context!,
       builder: (context) => AlertDialog(
         constraints: Style.dialogFixedConstraints,
@@ -1603,6 +1808,11 @@ class VideoDetailController extends GetxController
               Get.back();
               this.videoUrl = videoUrl;
               this.audioUrl = audioUrl;
+              _videoUrlCandidates = videoUrl.isEmpty ? const [] : [videoUrl];
+              _videoCandidateIndex = 0;
+              _audioUrlCandidates = audioUrl.isEmpty ? const [] : [audioUrl];
+              _audioCandidateIndex = 0;
+              _hasRetriedQueryOnError = false;
               playerInit();
             },
             child: const Text('确定'),

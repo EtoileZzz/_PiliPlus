@@ -20,10 +20,13 @@ abstract final class ConnectivityUtils {
           await client.close();
         }
       }
-      return PlatformUtils.isMobile &&
-          (await Connectivity().checkConnectivity()).contains(
-            ConnectivityResult.wifi,
-          );
+      if (!PlatformUtils.isMobile) {
+        return true;
+      }
+      final results = await Connectivity().checkConnectivity();
+      return results.contains(ConnectivityResult.wifi) ||
+          (results.contains(ConnectivityResult.vpn) &&
+              !results.contains(ConnectivityResult.mobile));
     } catch (_) {
       return true;
     }

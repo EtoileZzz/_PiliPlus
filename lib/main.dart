@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/back_detector.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
@@ -27,6 +28,7 @@ import 'package:PiliPlus/utils/json_file_handler.dart';
 import 'package:PiliPlus/utils/max_screen_size.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/proxy_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -137,7 +139,7 @@ void main() async {
   Request.setCookie();
   RequestUtils.syncHistoryStatus();
 
-  SmartDialog.config.toast = SmartConfigToast(displayType: .onlyRefresh);
+  AppMotion.setSpeedMode(Pref.motionSpeedMode);
 
   FocusManager.instance.addEarlyKeyEventHandler(_onKeyEvent);
 
@@ -303,7 +305,9 @@ class MyApp extends StatelessWidget {
       fallbackLocale: const Locale("zh", "CN"),
       supportedLocales: const [Locale("zh", "CN"), Locale("en", "US")],
       initialRoute: '/',
-      getPages: Routes.getPages,
+      onInit: () => Get.addPages(Routes.getPages),
+      onGenerateRoute: Routes.onGenerateRoute,
+      onGenerateInitialRoutes: Routes.onGenerateInitialRoutes,
       defaultTransition: Pref.pageTransition,
       builder: FlutterSmartDialog.init(
         toastBuilder: CustomToast.new,
@@ -409,12 +413,22 @@ class MyApp extends StatelessWidget {
 
 class _CustomHttpOverrides extends HttpOverrides {
   @override
+  String findProxyFromEnvironment(Uri url, Map<String, String>? environment) {
+    return ProxyUtils.formatDartProxyDirective(
+      targetUri: url,
+      environment: environment,
+    );
+  }
+
+  @override
   HttpClient createHttpClient(SecurityContext? context) {
     final client = super.createHttpClient(context);
     // ..maxConnectionsPerHost = 32
     /// The default value is 15 seconds.
     //   ..idleTimeout = const Duration(seconds: 15);
-    if (kDebugMode || Pref.badCertificateCallback) {
+    if (kDebugMode ||
+        Pref.badCertificateCallback ||
+        ProxyUtils.resolveHttpProxy() != null) {
       client.badCertificateCallback = (cert, host, port) => true;
     }
     return client;

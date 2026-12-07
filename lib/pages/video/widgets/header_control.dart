@@ -3,6 +3,7 @@ import 'dart:convert' show utf8;
 import 'dart:io' show Platform;
 import 'dart:typed_data' show Uint8List;
 
+import 'package:PiliPlus/common/motion/app_dialog.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
@@ -515,7 +516,7 @@ class HeaderControlState extends State<HeaderControl>
                     ),
                     onTap: () async {
                       Get.back();
-                      final result = await showDialog<CDNService>(
+                      final result = await showFluidDialog<CDNService>(
                         context: context,
                         builder: (context) => CdnSelectDialog(
                           sample: videoInfo.dash?.video?.firstOrNull,
@@ -776,7 +777,7 @@ class HeaderControlState extends State<HeaderControl>
   }) {
     final hwdec = player.getProperty('hwdec-current');
     final volume = player.getProperty('volume');
-    showDialog(
+    showFluidDialog(
       context: context,
       builder: (context) {
         final state = player.state;
@@ -1122,7 +1123,7 @@ class HeaderControlState extends State<HeaderControl>
   }
 
   void onExportSubtitle() {
-    showDialog(
+    showFluidDialog(
       context: context,
       builder: (context) {
         SubtitleFormat format = .vtt;
@@ -1898,6 +1899,24 @@ class HeaderControlState extends State<HeaderControl>
                       },
                       icon: const Icon(
                         Icons.picture_in_picture_outlined,
+                        size: 19,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                if (PlatformUtils.isMobile && isFullScreen)
+                  SizedBox(
+                    width: btnWidth,
+                    height: btnHeight,
+                    child: IconButton(
+                      tooltip: '切换横竖屏',
+                      style: btnStyle,
+                      onPressed: () => plPlayerController
+                          .toggleFullScreenOrientation(
+                            currentlyPortrait: isPortrait,
+                          ),
+                      icon: const Icon(
+                        Icons.screen_rotation_alt,
                         size: 19,
                         color: Colors.white,
                       ),
