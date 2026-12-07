@@ -20,6 +20,26 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Select Xcode 26
+        run: |
+          XCODE_APP=$(python3 -c '
+          import glob, os, re
+          apps = [p for p in glob.glob("/Applications/Xcode_26*.app") if not os.path.islink(p)]
+          if not apps:
+              apps = glob.glob("/Applications/Xcode_26*.app")
+          apps.sort(key=lambda p: [int(x) for x in re.findall(r"\d+", os.path.basename(p))])
+          print(apps[-1] if apps else "")
+          ')
+          if [ -z "$XCODE_APP" ]; then
+            echo "Xcode 26 not found under /Applications:"
+            ls -la /Applications
+            exit 1
+          fi
+          echo "Selecting $XCODE_APP"
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
+          xcrun --show-sdk-path
+
       - name: Setup flutter
         uses: subosito/flutter-action@v2
         with:
