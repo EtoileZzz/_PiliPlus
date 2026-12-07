@@ -35,7 +35,20 @@ jobs:
         run: lib/scripts/patch.ps1 macOS
 
       - name: Build Mac
-        run: flutter build macos --release --dart-define-from-file=pili_release.json --no-pub
+        run: |
+          flutter config --no-enable-macos-arm64-only
+          flutter build macos --release --dart-define-from-file=pili_release.json --no-pub
+
+      - name: Verify Universal Binary
+        run: |
+          APP_BIN="build/macos/Build/Products/Release/PiliPlus.app/Contents/MacOS/PiliPlus"
+          APP_FW="build/macos/Build/Products/Release/PiliPlus.app/Contents/Frameworks/App.framework/App"
+          for bin in "$APP_BIN" "$APP_FW"; do
+            archs=$(lipo -archs "$bin")
+            echo "$bin -> $archs"
+            echo "$archs" | grep -q "arm64"
+            echo "$archs" | grep -q "x86_64"
+          done
 
       - name: Prepare Upload
         run: |
@@ -44,7 +57,7 @@ jobs:
         continue-on-error: true
 
       - name: Rename DMG
-        run: mv PiliPlus*.dmg PiliPlus_macos_${{ env.version }}.dmg
+        run: mv PiliPlus*.dmg PiliPlus_macos_${{ env.version }}_universal.dmg
 
       - name: Release
         if: ${{ github.event.inputs.tag != '' }}
