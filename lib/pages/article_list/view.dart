@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/fluid_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -198,7 +199,7 @@ class _ArticleListPageState extends State<ArticleListPage> with GridMixin {
         ),
       ),
       actions: [
-        PopupMenuButton<bool>(
+        FluidPopupMenuButton<bool>(
           icon: _reverse
               ? const Icon(MdiIcons.sortNumericDescending)
               : const Icon(MdiIcons.sortNumericAscending),

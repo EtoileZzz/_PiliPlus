@@ -18,6 +18,7 @@
 import 'dart:async';
 import 'dart:io' show File, Platform;
 
+import 'package:PiliPlus/common/motion/fluid_popup_menu.dart';
 import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/colored_box_transition.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
@@ -617,7 +618,7 @@ class _GalleryViewerState extends State<GalleryViewer>
   void _showDesktopMenu(TapUpDetails details) {
     final item = widget.sources[_currIndex.value];
     if (item.sourceType == .fileImage) return;
-    showMenu(
+    showFluidMenu(
       context: context,
       position: PageUtils.menuPosition(details.globalPosition),
       items: [

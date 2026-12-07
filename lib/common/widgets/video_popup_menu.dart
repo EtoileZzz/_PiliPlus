@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/motion/app_dialog.dart';
+import 'package:PiliPlus/common/motion/fluid_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/http/video.dart';
@@ -39,7 +41,7 @@ class VideoPopupMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton(
+    return FluidPopupMenuButton(
       padding: EdgeInsets.zero,
       icon: Icon(
         Icons.more_vert_outlined,
@@ -72,7 +74,7 @@ class VideoPopupMenu extends StatelessWidget {
                           videoItem.owner.mid,
                         );
                         if (res != null && context.mounted) {
-                          showDialog(
+                          showFluidDialog(
                             context: context,
                             builder: (context) => Dialog(
                               child: Padding(
@@ -144,7 +146,7 @@ class VideoPopupMenu extends StatelessWidget {
                           );
                         }
 
-                        showDialog(
+                        showFluidDialog(
                           context: context,
                           builder: (context) {
                             return SimpleDialog(
@@ -202,7 +204,7 @@ class VideoPopupMenu extends StatelessWidget {
                           },
                         );
                       } else {
-                        showDialog(
+                        showFluidDialog(
                           context: context,
                           builder: (context) => SimpleDialog(
                             contentPadding: const .all(24),
@@ -264,7 +266,7 @@ class VideoPopupMenu extends StatelessWidget {
                   _VideoCustomAction(
                     '拉黑：${videoItem.owner.name}',
                     const Icon(MdiIcons.cancel, size: 16),
-                    () => showDialog(
+                    () => showFluidDialog(
                       context: context,
                       builder: (context) {
                         return AlertDialog(

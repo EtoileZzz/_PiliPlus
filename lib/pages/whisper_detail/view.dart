@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show File;
 
+import 'package:PiliPlus/common/motion/fluid_popup_menu.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/flutter/chat_list_view.dart';
@@ -193,7 +194,7 @@ class _WhisperDetailPageState
   }
 
   void _showMenu(Offset offset, int index, Msg item, bool isOwner) {
-    showMenu(
+    showFluidMenu(
       context: context,
       position: PageUtils.menuPosition(offset),
       items: [

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:PiliPlus/common/motion/app_dialog.dart';
 import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
@@ -36,7 +37,7 @@ class DynMentionPanel extends StatefulWidget {
     ValueChanged<double>? onCachePos,
     MentionItem? top,
   }) {
-    return showModalBottomSheet(
+    return showFluidBottomSheet(
       context: Get.context!,
       useSafeArea: true,
       isScrollControlled: true,

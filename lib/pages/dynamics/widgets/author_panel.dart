@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:PiliPlus/common/motion/app_dialog.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
@@ -260,7 +261,7 @@ class AuthorPanel extends StatelessWidget {
     } catch (_) {}
     final commentType = item.basic!.commentType;
 
-    showModalBottomSheet(
+    showFluidBottomSheet(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,

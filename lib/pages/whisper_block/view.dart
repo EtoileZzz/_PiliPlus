@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_dialog.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
@@ -150,7 +151,7 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
 
   void _onAdd() {
     String keyword = '';
-    showModalBottomSheet(
+    showFluidBottomSheet(
       context: context,
       enableDrag: false,
       useSafeArea: true,

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_dialog.dart';
 import 'package:PiliPlus/common/skeleton/video_reply.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -139,7 +140,7 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
               child: const Text('编辑', style: TextStyle(fontSize: 14)),
               onPressed: () {
                 Get.back();
-                showModalBottomSheet(
+                showFluidBottomSheet(
                   context: context,
                   useSafeArea: true,
                   isScrollControlled: true,

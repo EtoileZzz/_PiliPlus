@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_dialog.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -188,7 +189,7 @@ class _LiveAreaDetailPageState extends State<LiveAreaDetailPage> {
     double bottom,
     List<AreaItem> list,
   ) {
-    showModalBottomSheet(
+    showFluidBottomSheet(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,

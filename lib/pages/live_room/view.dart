@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:PiliPlus/common/motion/app_dialog.dart';
+import 'package:PiliPlus/common/motion/fluid_popup_menu.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/motion/fullscreen_transition.dart';
@@ -584,7 +586,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     if (liveController.ruid case final ruid?) {
       _onPushPopupRoute();
       final heightFactor = PlatformUtils.isMobile && !isPortrait ? 1.0 : 0.7;
-      showModalBottomSheet(
+      showFluidBottomSheet(
         context: context,
         useSafeArea: true,
         clipBehavior: .hardEdge,
@@ -675,7 +677,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
         //   onPressed: liveController.queryLiveUrl,
         //   icon: const Icon(Icons.refresh, size: 20),
         // ),
-        PopupMenuButton(
+        FluidPopupMenuButton(
           icon: const Icon(Icons.more_vert, size: 20),
           itemBuilder: (BuildContext context) {
             final liveUrl =

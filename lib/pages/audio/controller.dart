@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:PiliPlus/common/motion/app_dialog.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
@@ -668,7 +669,7 @@ class AudioController extends GetxController
                   :final arc,
                   :final owner,
                 )) {
-                  showModalBottomSheet(
+                  showFluidBottomSheet(
                     context: context,
                     isScrollControlled: true,
                     useSafeArea: true,

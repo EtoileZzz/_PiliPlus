@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'dart:math';
 
+import 'package:PiliPlus/common/motion/fluid_popup_menu.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/motion/fullscreen_transition.dart';
@@ -1196,7 +1197,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return const SizedBox.shrink();
   });
 
-  Widget _moreBtn(Color color, {List<Shadow>? shadows}) => PopupMenuButton(
+  Widget _moreBtn(Color color, {List<Shadow>? shadows}) => FluidPopupMenuButton(
     icon: Icon(
       size: 22,
       Icons.more_vert,

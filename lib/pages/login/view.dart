@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/fluid_popup_menu.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/dial_prefix.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -387,7 +388,7 @@ class _LoginPageState extends State<LoginPage> {
                 const SizedBox(width: 12),
                 Builder(
                   builder: (context) {
-                    return PopupMenuButton(
+                    return FluidPopupMenuButton(
                       padding: EdgeInsets.zero,
                       tooltip:
                           '选择国际冠码，'

@@ -1,5 +1,7 @@
 import 'dart:math' show min;
 
+import 'package:PiliPlus/common/motion/app_dialog.dart';
+import 'package:PiliPlus/common/motion/fluid_popup_menu.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -115,7 +117,7 @@ class _AudioPageState extends State<AudioPage> {
             }),
           Builder(
             builder: (context) {
-              return PopupMenuButton<ListOrder>(
+              return FluidPopupMenuButton<ListOrder>(
                 tooltip: '排序',
                 icon: const Icon(Icons.sort, size: 22),
                 initialValue: _controller.order,
@@ -203,7 +205,7 @@ class _AudioPageState extends State<AudioPage> {
       final scrollController = ScrollController(
         initialScrollOffset: initialScrollOffset,
       );
-      showModalBottomSheet(
+      showFluidBottomSheet(
         context: context,
         useSafeArea: true,
         isScrollControlled: true,
@@ -453,7 +455,7 @@ class _AudioPageState extends State<AudioPage> {
   }
 
   void _showPlaySettings() {
-    showModalBottomSheet(
+    showFluidBottomSheet(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -585,7 +587,7 @@ class _AudioPageState extends State<AudioPage> {
   }
 
   void _showMore() {
-    showModalBottomSheet(
+    showFluidBottomSheet(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,

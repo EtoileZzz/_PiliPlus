@@ -98,10 +98,10 @@ abstract final class AppMotion {
   static AnimationStyle get popupMenuAnimationStyle => isDisabled()
       ? AnimationStyle.noAnimation
       : AnimationStyle(
-          curve: isReduced() ? standardCurve : fluidCurve,
-          reverseCurve: isReduced() ? standardCurve : exitCurve,
-          duration: duration(quick),
-          reverseDuration: duration(instant),
+          curve: isReduced() ? standardCurve : expandCurve,
+          reverseCurve: isReduced() ? standardCurve : collapseCurve,
+          duration: duration(const Duration(milliseconds: 240)),
+          reverseDuration: duration(const Duration(milliseconds: 170)),
         );
 
   static void setSpeedMode(MotionSpeedMode mode) {

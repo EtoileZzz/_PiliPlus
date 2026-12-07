@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/fluid_popup_menu.dart';
 import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/appbar/appbar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
@@ -217,7 +218,7 @@ class _LaterPageState extends State<LaterPage>
             key: _sortKey,
             builder: (context) {
               final value = currCtr().asc.value;
-              return PopupMenuButton(
+              return FluidPopupMenuButton(
                 initialValue: value,
                 tooltip: '排序',
                 onSelected: (value) => currCtr()
@@ -262,7 +263,7 @@ class _LaterPageState extends State<LaterPage>
               );
             },
           ),
-          PopupMenuButton(
+          FluidPopupMenuButton(
             tooltip: '清空',
             borderRadius: const .all(.circular(20)),
             child: Padding(

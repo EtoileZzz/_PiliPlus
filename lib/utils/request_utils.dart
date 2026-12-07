@@ -1,6 +1,7 @@
 import 'dart:convert' show jsonEncode;
 import 'dart:math';
 
+import 'package:PiliPlus/common/motion/app_dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
@@ -191,7 +192,7 @@ abstract final class RequestUtils {
               DialogOption(
                 onPressed: () async {
                   Get.back();
-                  final result = await showModalBottomSheet<Set<int>>(
+                  final result = await showFluidBottomSheet<Set<int>>(
                     context: context,
                     useSafeArea: true,
                     isScrollControlled: true,

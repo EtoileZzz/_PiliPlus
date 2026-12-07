@@ -1,5 +1,6 @@
 import 'dart:async' show Timer;
 
+import 'package:PiliPlus/common/motion/fluid_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/models_new/live/live_superchat/item.dart';
@@ -104,7 +105,7 @@ class _SuperChatCardState extends State<SuperChatCard> {
     if (flag) {
       _cancelTimer();
     }
-    showMenu(
+    showFluidMenu(
       context: context,
       position: PageUtils.menuPosition(offset),
       items: [

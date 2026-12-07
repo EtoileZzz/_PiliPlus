@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/models/common/pgc_review_type.dart';
@@ -123,7 +124,7 @@ class _PgcReviewPageState extends State<PgcReviewPage>
                   child: const Text('写短评', style: TextStyle(fontSize: 14)),
                   onPressed: () {
                     Get.back();
-                    showModalBottomSheet(
+                    showFluidBottomSheet(
                       context: context,
                       useSafeArea: true,
                       isScrollControlled: true,

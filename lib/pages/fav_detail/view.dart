@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/motion/app_dialog.dart';
+import 'package:PiliPlus/common/motion/fluid_popup_menu.dart';
 import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/motion/motion_widgets.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
@@ -214,7 +216,7 @@ class _FavDetailPageState extends State<FavDetailPage>
       pageOrderBtn,
       Obx(
         () {
-          return PopupMenuButton<FavOrderType>(
+          return FluidPopupMenuButton<FavOrderType>(
             icon: const Icon(Icons.sort),
             initialValue: controller.order.value,
             tooltip: '排序方式',
@@ -233,7 +235,7 @@ class _FavDetailPageState extends State<FavDetailPage>
         },
       ),
       if (controller.account.isLogin)
-        PopupMenuButton(
+        FluidPopupMenuButton(
           icon: const Icon(Icons.more_vert),
           itemBuilder: (context) {
             final isOwner = controller.isOwner;
@@ -263,7 +265,7 @@ class _FavDetailPageState extends State<FavDetailPage>
                 ),
               if (BiliUtils.isPublicFav(folderInfo.attr))
                 PopupMenuItem(
-                  onTap: () => showModalBottomSheet(
+                  onTap: () => showFluidBottomSheet(
                     context: context,
                     isScrollControlled: true,
                     useSafeArea: true,
@@ -480,7 +482,7 @@ class _FavDetailPageState extends State<FavDetailPage>
   ) {
     final stateKey = switch (loadingState) {
       Loading() => const ValueKey('loading'),
-      Success(:final response) => ValueKey(identityHashCode(response)),
+      Success() => const ValueKey('success'),
       Error() => const ValueKey('error'),
     };
     return SliverFluidFadeIn(

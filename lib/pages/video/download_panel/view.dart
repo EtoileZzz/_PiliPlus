@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/fluid_popup_menu.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/motion/route_transitions.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -124,7 +125,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
               children: [
                 Text('画质', style: textStyle),
                 Builder(
-                  builder: (context) => PopupMenuButton<VideoQuality>(
+                  builder: (context) => FluidPopupMenuButton<VideoQuality>(
                     initialValue: _quality,
                     onSelected: (value) {
                       _quality = value;
@@ -143,7 +144,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
                 ),
                 Text('音质', style: textStyle),
                 Builder(
-                  builder: (context) => PopupMenuButton<AudioQuality>(
+                  builder: (context) => FluidPopupMenuButton<AudioQuality>(
                     initialValue: _audioQuality,
                     onSelected: (value) {
                       _audioQuality = value;
