@@ -25,13 +25,17 @@ class SemanticGetPageRoute<T> extends GetPageRoute<T> {
     super.maintainState = true,
     super.middlewares,
     this.transitionType = AppRouteTransitionType.parallax,
+    this.useSemantic,
   });
 
   final AppRouteTransitionType transitionType;
+  final bool? useSemantic;
+
+  bool get _useSemantic => useSemantic ?? Pref.useSemanticTransition;
 
   @override
   Duration get transitionDuration {
-    if (!Pref.useSemanticTransition) {
+    if (!_useSemantic) {
       return super.transitionDuration;
     }
     return switch (transitionType) {
@@ -44,7 +48,7 @@ class SemanticGetPageRoute<T> extends GetPageRoute<T> {
 
   @override
   Duration get reverseTransitionDuration {
-    if (!Pref.useSemanticTransition) {
+    if (!_useSemantic) {
       return super.reverseTransitionDuration;
     }
     return switch (transitionType) {
@@ -57,7 +61,7 @@ class SemanticGetPageRoute<T> extends GetPageRoute<T> {
 
   @override
   bool canTransitionTo(TransitionRoute<dynamic> nextRoute) {
-    if (!Pref.useSemanticTransition) {
+    if (!_useSemantic) {
       return super.canTransitionTo(nextRoute);
     }
     if (nextRoute is PageRoute && nextRoute.fullscreenDialog) {
@@ -73,7 +77,7 @@ class SemanticGetPageRoute<T> extends GetPageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (!Pref.useSemanticTransition) {
+    if (!_useSemantic) {
       return super.buildTransitions(
         context,
         animation,
@@ -115,17 +119,29 @@ class SemanticGetPageRoute<T> extends GetPageRoute<T> {
         );
 
       case AppRouteTransitionType.media:
+        final hasCoverHero =
+            settings.arguments is Map &&
+            (settings.arguments as Map)['coverHeroTag'] != null;
         final enterFade = animation.drive(
           CurveTween(
-            curve: const Interval(0.0, 0.72, curve: AppMotion.enterCurve),
+            curve: const Interval(0.0, 0.78, curve: AppMotion.enterCurve),
           ),
         );
-        final enterScale = Tween<double>(begin: 0.96, end: 1.0)
-            .chain(CurveTween(curve: AppMotion.enterCurve))
-            .animate(animation);
         final secScale = Tween<double>(begin: 1.0, end: 0.965)
             .chain(CurveTween(curve: AppMotion.fluidCurve))
             .animate(secondaryAnimation);
+        if (hasCoverHero) {
+          return ScaleTransition(
+            scale: secScale,
+            child: FadeTransition(
+              opacity: enterFade,
+              child: child,
+            ),
+          );
+        }
+        final enterScale = Tween<double>(begin: 0.96, end: 1.0)
+            .chain(CurveTween(curve: AppMotion.enterCurve))
+            .animate(animation);
         return ScaleTransition(
           scale: secScale,
           child: FadeTransition(
@@ -200,41 +216,54 @@ Widget buildFluidParallaxTransition({
     position: secondarySlide,
     child: SlideTransition(
       position: primarySlide,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([animation, secondaryAnimation]),
-        builder: (context, innerChild) {
-          final incomingShadowOpacity =
-              (animation.value > 0.0 && animation.value < 1.0)
-              ? 0.12 * (1.0 - animation.value * 0.3)
-              : 0.0;
-          final outgoingScrimOpacity = secondaryAnimation.value.clamp(0.0, 1.0);
-          Widget result = innerChild!;
-          if (outgoingScrimOpacity > 0.0) {
-            result = DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.14 * outgoingScrimOpacity),
-              ),
-              child: result,
-            );
-          }
-          if (incomingShadowOpacity > 0.0) {
-            result = DecoratedBox(
-              decoration: BoxDecoration(
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: incomingShadowOpacity),
-                    blurRadius: 18,
-                    offset: const Offset(-4, 0),
+      child: Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          child,
+          PositionedDirectional(
+            start: -16,
+            top: 0,
+            bottom: 0,
+            width: 16,
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: animation,
+                builder: (context, edge) {
+                  final v = animation.value;
+                  final opacity = (v > 0.0 && v < 1.0)
+                      ? (1.0 - v * 0.35).clamp(0.0, 1.0)
+                      : 0.0;
+                  return Opacity(opacity: opacity, child: edge);
+                },
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional.centerStart,
+                      end: AlignmentDirectional.centerEnd,
+                      colors: [
+                        Color(0x00000000),
+                        Color(0x24000000),
+                      ],
+                    ),
                   ),
-                ],
+                ),
               ),
-              child: result,
-            );
-          }
-          return result;
-        },
-        child: child,
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: FadeTransition(
+                opacity: secondaryAnimation.drive(
+                  Tween<double>(begin: 0.0, end: 0.14).chain(
+                    CurveTween(curve: AppMotion.fluidCurve),
+                  ),
+                ),
+                child: const ColoredBox(color: Colors.black),
+              ),
+            ),
+          ),
+        ],
       ),
     ),
   );
@@ -378,15 +407,19 @@ class FluidCoverHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (tag == null) {
-      return child;
+      return borderRadius == BorderRadius.zero
+          ? child
+          : ClipRRect(borderRadius: borderRadius, child: child);
     }
     final enabled = !AppMotion.isReduced(context);
-    return HeroMode(
+    Widget hero = HeroMode(
       enabled: enabled,
       child: Hero(
         tag: tag!,
         createRectTween: (begin, end) =>
             MaterialRectArcTween(begin: begin, end: end),
+        placeholderBuilder: (context, heroSize, child) =>
+            SizedBox.fromSize(size: heroSize),
         flightShuttleBuilder:
             (
               flightContext,
@@ -406,26 +439,41 @@ class FluidCoverHero extends StatelessWidget {
               final toR = toFluid?.borderRadius ?? BorderRadius.zero;
               final lowerR = pushing ? fromR : toR;
               final upperR = pushing ? toR : fromR;
-              final shuttleContent = pushing ? toHero.child : fromHero.child;
+              // Prefer the card bitmap (fromHero on push, toHero on pop) so
+              // flight never flashes an uncached loading placeholder.
+              final shuttleContent = SizedBox.expand(
+                child: FittedBox(
+                  fit: BoxFit.cover,
+                  clipBehavior: Clip.hardEdge,
+                  child: pushing ? fromHero.child : toHero.child,
+                ),
+              );
 
               return AnimatedBuilder(
                 animation: animation,
-                builder: (context, _) {
+                builder: (context, inner) {
                   final radius = BorderRadius.lerp(
                     lowerR,
                     upperR,
-                    AppMotion.fluidCurve.transform(animation.value),
+                    AppMotion.fluidCurve.transform(
+                      animation.value.clamp(0.0, 1.0),
+                    ),
                   )!;
                   return ClipRRect(
                     borderRadius: radius,
-                    child: shuttleContent,
+                    child: inner,
                   );
                 },
+                child: shuttleContent,
               );
             },
         child: child,
       ),
     );
+    if (borderRadius != BorderRadius.zero) {
+      hero = ClipRRect(borderRadius: borderRadius, child: hero);
+    }
+    return hero;
   }
 }
 
@@ -448,20 +496,21 @@ class FluidRouteEntrance extends StatelessWidget {
     if (animation == null) {
       return child;
     }
-    final reduced = AppMotion.isReduced(context);
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, innerChild) {
-        final t = const Interval(0.18, 0.92, curve: AppMotion.enterCurve)
-            .transform(animation.value.clamp(0.0, 1.0));
-        final fade = Opacity(opacity: t, child: innerChild);
-        if (reduced || beginOffset == Offset.zero) {
-          return fade;
-        }
-        final offset = Offset.lerp(beginOffset, Offset.zero, t)!;
-        return FractionalTranslation(translation: offset, child: fade);
-      },
-      child: child,
+    final curved = animation.drive(
+      CurveTween(
+        curve: const Interval(0.18, 0.92, curve: AppMotion.enterCurve),
+      ),
     );
+    Widget result = FadeTransition(opacity: curved, child: child);
+    if (!AppMotion.isReduced(context) && beginOffset != Offset.zero) {
+      result = SlideTransition(
+        position: Tween<Offset>(
+          begin: beginOffset,
+          end: Offset.zero,
+        ).animate(curved),
+        child: result,
+      );
+    }
+    return result;
   }
 }

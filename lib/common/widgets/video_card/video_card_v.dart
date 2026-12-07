@@ -123,9 +123,7 @@ class VideoCardV extends StatelessWidget {
                                 src: videoItem.cover,
                                 width: maxWidth,
                                 height: maxHeight,
-                                borderRadius: const .vertical(
-                                  top: .circular(12),
-                                ),
+                                borderRadius: .zero,
                               ),
                             ),
                             if (videoItem.duration > 0)

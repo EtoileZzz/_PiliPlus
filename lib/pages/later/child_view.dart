@@ -66,7 +66,7 @@ class _LaterViewChildPageState extends State<LaterViewChildPage>
   Widget _buildBody(LoadingState<List<LaterItemModel>?> loadingState) {
     final stateKey = switch (loadingState) {
       Loading() => const ValueKey('loading'),
-      Success(:final response) => ValueKey(identityHashCode(response)),
+      Success() => const ValueKey('success'),
       Error() => const ValueKey('error'),
     };
     return SliverFluidFadeIn(

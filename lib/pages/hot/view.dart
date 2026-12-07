@@ -126,7 +126,7 @@ class _HotPageState extends State<HotPage>
   Widget _buildBody(LoadingState<List<HotVideoItemModel>?> loadingState) {
     final stateKey = switch (loadingState) {
       Loading() => const ValueKey('loading'),
-      Success(:final response) => ValueKey(identityHashCode(response)),
+      Success() => const ValueKey('success'),
       Error() => const ValueKey('error'),
     };
     return SliverFluidFadeIn(

@@ -195,7 +195,7 @@ class _LivePageState extends State<LivePage>
   Widget _buildBody(LoadingState<List?> loadingState) {
     final stateKey = switch (loadingState) {
       Loading() => const ValueKey('loading'),
-      Success(:final response) => ValueKey(identityHashCode(response)),
+      Success() => const ValueKey('success'),
       Error() => const ValueKey('error'),
     };
     return SliverFluidFadeIn(

@@ -116,6 +116,7 @@ abstract final class ProxyUtils {
   static Map<String, String> buildMpvNetworkOptions({
     String? proxyUrl = _unsetProxy,
     bool? badCertificateCallback,
+    bool includeEmptyProxy = false,
   }) {
     final String? effectiveProxy;
     if (identical(proxyUrl, _unsetProxy)) {
@@ -131,7 +132,10 @@ abstract final class ProxyUtils {
         (badCertificateCallback ?? Pref.badCertificateCallback);
 
     return <String, String>{
-      'http-proxy': effectiveProxy ?? '',
+      if (effectiveProxy != null)
+        'http-proxy': effectiveProxy
+      else if (includeEmptyProxy)
+        'http-proxy': '',
       'network-timeout': '15',
       'stream-lavf-o':
           'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5',
@@ -150,10 +154,11 @@ abstract final class ProxyUtils {
     final options = buildMpvNetworkOptions(
       proxyUrl: proxyUrl,
       badCertificateCallback: badCertificateCallback,
+      includeEmptyProxy: true,
     );
     for (final entry in options.entries) {
       try {
-        player.setProperty(entry.key, entry.value);
+        player.command(['set', entry.key, entry.value]).catchError((_) {});
       } catch (_) {}
     }
   }

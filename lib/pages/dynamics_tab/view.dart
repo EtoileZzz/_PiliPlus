@@ -73,7 +73,7 @@ class _DynamicsTabPageState extends State<DynamicsTabPage>
   Widget _buildBody(LoadingState<List<DynamicItemModel>?> loadingState) {
     final stateKey = switch (loadingState) {
       Loading() => const ValueKey('loading'),
-      Success(:final response) => ValueKey(identityHashCode(response)),
+      Success() => const ValueKey('success'),
       Error() => const ValueKey('error'),
     };
     return SliverFluidFadeIn(

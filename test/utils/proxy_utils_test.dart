@@ -162,20 +162,30 @@ void main() {
   });
 
   group('ProxyUtils.buildMpvNetworkOptions', () {
-    test('clears http-proxy explicitly and never forces tls-verify yes', () {
-      final opts = ProxyUtils.buildMpvNetworkOptions(
-        proxyUrl: null,
-        badCertificateCallback: false,
-      );
-      expect(opts['http-proxy'], '');
-      expect(opts['network-timeout'], '15');
-      expect(
-        opts['stream-lavf-o'],
-        contains('reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1'),
-      );
-      expect(opts['stream-lavf-o'], isNot(contains('4xx,5xx')));
-      expect(opts.containsKey('tls-verify'), isFalse);
-    });
+    test(
+      'omits http-proxy initially unless includeEmptyProxy and never forces tls-verify yes',
+      () {
+        final initialOpts = ProxyUtils.buildMpvNetworkOptions(
+          proxyUrl: null,
+          badCertificateCallback: false,
+        );
+        expect(initialOpts.containsKey('http-proxy'), isFalse);
+        expect(initialOpts['network-timeout'], '15');
+        expect(
+          initialOpts['stream-lavf-o'],
+          contains('reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1'),
+        );
+        expect(initialOpts['stream-lavf-o'], isNot(contains('4xx,5xx')));
+        expect(initialOpts.containsKey('tls-verify'), isFalse);
+
+        final clearOpts = ProxyUtils.buildMpvNetworkOptions(
+          proxyUrl: null,
+          badCertificateCallback: false,
+          includeEmptyProxy: true,
+        );
+        expect(clearOpts['http-proxy'], '');
+      },
+    );
 
     test('sets http-proxy and disables tls-verify when proxy active', () {
       final opts = ProxyUtils.buildMpvNetworkOptions(

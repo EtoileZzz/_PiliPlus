@@ -82,6 +82,7 @@ class VideoCardH extends StatelessWidget {
                                   src: videoItem.cover,
                                   width: maxWidth,
                                   height: maxHeight,
+                                  borderRadius: .zero,
                                 ),
                               ),
                             if (videoItem.badge case final badge?)

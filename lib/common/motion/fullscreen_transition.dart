@@ -268,19 +268,10 @@ class _FluidFullscreenPanelState extends State<FluidFullscreenPanel>
     );
 
     if (widget.collapseAxis case final axis?) {
-      result = AnimatedBuilder(
-        animation: _sizeFactor,
-        builder: (context, inner) {
-          final f = _sizeFactor.value;
-          return ClipRect(
-            child: Align(
-              alignment: Alignment.topLeft,
-              widthFactor: axis == Axis.horizontal ? f : null,
-              heightFactor: axis == Axis.vertical ? f : null,
-              child: inner,
-            ),
-          );
-        },
+      result = SizeTransition(
+        axis: axis,
+        sizeFactor: _sizeFactor,
+        alignment: Alignment.topLeft,
         child: result,
       );
     }

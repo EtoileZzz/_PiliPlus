@@ -90,7 +90,7 @@ class _RcmdPageState extends State<RcmdPage>
   ) {
     final stateKey = switch (loadingState) {
       Loading() => const ValueKey('loading'),
-      Success(:final response) => ValueKey(identityHashCode(response)),
+      Success() => const ValueKey('success'),
       Error() => const ValueKey('error'),
     };
     return SliverFluidFadeIn(

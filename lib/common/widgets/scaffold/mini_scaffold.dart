@@ -30,7 +30,37 @@ class MiniScaffold extends StatefulWidget {
 class MiniScaffoldState extends State<MiniScaffold>
     with TickerProviderStateMixin {
   PersistentBottomSheetController? _currentBottomSheet;
+  final ValueNotifier<double> _sheetProgress = ValueNotifier<double>(0.0);
   AnimationController? _currentSheetController;
+  VoidCallback? _sheetProgressListener;
+
+  void _attachSheetController(AnimationController controller) {
+    _detachSheetController();
+    _currentSheetController = controller;
+    void listener() {
+      _sheetProgress.value = controller.value.clamp(0.0, 1.0);
+    }
+
+    _sheetProgressListener = listener;
+    controller.addListener(listener);
+    _sheetProgress.value = controller.value.clamp(0.0, 1.0);
+  }
+
+  void _detachSheetController() {
+    if (_currentSheetController != null && _sheetProgressListener != null) {
+      _currentSheetController!.removeListener(_sheetProgressListener!);
+    }
+    _currentSheetController = null;
+    _sheetProgressListener = null;
+    _sheetProgress.value = 0.0;
+  }
+
+  @override
+  void dispose() {
+    _detachSheetController();
+    _sheetProgress.dispose();
+    super.dispose();
+  }
 
   void _closeCurrentBottomSheet() {
     if (_currentBottomSheet != null) {
@@ -106,7 +136,7 @@ class MiniScaffoldState extends State<MiniScaffold>
       onDismissed: () {
         if (bottomSheet == _currentBottomSheet?.widget) {
           _currentBottomSheet = null;
-          _currentSheetController = null;
+          _detachSheetController();
           if (mounted) {
             setState(() {});
           }
@@ -115,6 +145,9 @@ class MiniScaffoldState extends State<MiniScaffold>
       onDispose: () {
         doingDispose = true;
         removeEntryIfNeeded();
+        if (identical(_currentSheetController, animationController)) {
+          _detachSheetController();
+        }
         if (shouldDisposeAnimationController) {
           animationController.dispose();
         }
@@ -124,7 +157,12 @@ class MiniScaffoldState extends State<MiniScaffold>
       constraints: constraints,
     );
 
-    (Get.routing.route! as ModalRoute).addLocalHistoryEntry(entry);
+    final route =
+        ModalRoute.of(context) ??
+        (Get.routing.route is ModalRoute
+            ? Get.routing.route! as ModalRoute
+            : null);
+    route?.addLocalHistoryEntry(entry);
 
     return PersistentBottomSheetController(
       bottomSheet,
@@ -154,8 +192,8 @@ class MiniScaffoldState extends State<MiniScaffold>
                     sheetAnimationStyle ?? AppMotion.bottomSheetAnimationStyle,
               ))
           ..forward();
+    _attachSheetController(controller);
     setState(() {
-      _currentSheetController = controller;
       _currentBottomSheet = _buildBottomSheet(
         builder,
         animationController: controller,
@@ -170,43 +208,41 @@ class MiniScaffoldState extends State<MiniScaffold>
 
   @override
   Widget build(BuildContext context) {
-    Widget body = widget.body;
-    final sheetController = _currentSheetController;
-    if (_currentBottomSheet != null &&
-        sheetController != null &&
-        !AppMotion.isDisabled(context)) {
-      final reduced = AppMotion.isReduced(context);
-      body = AnimatedBuilder(
-        animation: sheetController,
-        builder: (context, child) {
-          final t = AppMotion.curve(AppMotion.fluidCurve, context).transform(
-            sheetController.value.clamp(0.0, 1.0),
-          );
-          Widget layered = child!;
-          if (!reduced) {
-            layered = Transform.scale(
-              scale: 1.0 - 0.025 * t,
-              child: layered,
+    final body = Stack(
+      fit: StackFit.expand,
+      children: [
+        ValueListenableBuilder<double>(
+          valueListenable: _sheetProgress,
+          builder: (context, progress, child) {
+            if (AppMotion.isReduced(context) || progress <= 0.0) {
+              return Transform.scale(scale: 1.0, child: child);
+            }
+            final t = AppMotion.curve(AppMotion.fluidCurve, context).transform(
+              progress.clamp(0.0, 1.0),
             );
-          }
-          if (t <= 0.0) {
-            return layered;
-          }
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              layered,
-              IgnorePointer(
-                child: ColoredBox(
-                  color: Colors.black.withValues(alpha: 0.16 * t),
-                ),
-              ),
-            ],
-          );
-        },
-        child: body,
-      );
-    }
+            return Transform.scale(scale: 1.0 - 0.025 * t, child: child);
+          },
+          child: widget.body,
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ValueListenableBuilder<double>(
+              valueListenable: _sheetProgress,
+              builder: (context, progress, _) {
+                final opacity = (AppMotion.isDisabled(context) || progress <= 0.0)
+                    ? 0.0
+                    : 0.16 *
+                          AppMotion.curve(AppMotion.fluidCurve, context)
+                              .transform(progress.clamp(0.0, 1.0));
+                return ColoredBox(
+                  color: Colors.black.withValues(alpha: opacity),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
 
     return BottomSheetLayout(
       body: body,
@@ -270,13 +306,9 @@ class _StandardBottomSheetState
         child: child,
       );
     }
-    return AnimatedBuilder(
-      animation: widget.animationController,
-      builder: (context, inner) => Opacity(
-        opacity: AppMotion.curve(AppMotion.standardCurve, context).transform(
-          widget.animationController.value.clamp(0.0, 1.0),
-        ),
-        child: inner,
+    return FadeTransition(
+      opacity: widget.animationController.drive(
+        CurveTween(curve: AppMotion.curve(AppMotion.standardCurve, context)),
       ),
       child: child,
     );

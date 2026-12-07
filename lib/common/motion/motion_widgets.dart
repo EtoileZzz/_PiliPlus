@@ -302,18 +302,76 @@ class FluidCardFeedback extends StatefulWidget {
   State<FluidCardFeedback> createState() => _FluidCardFeedbackState();
 }
 
-class _FluidCardFeedbackState extends State<FluidCardFeedback> {
+class _FluidCardFeedbackState extends State<FluidCardFeedback>
+    with SingleTickerProviderStateMixin {
+  final ValueNotifier<double> _scale = ValueNotifier<double>(1.0);
+  AnimationController? _controller;
+  CurvedAnimation? _curvedAnim;
+  Tween<double> _scaleTween = Tween<double>(begin: 1.0, end: 1.0);
   bool _pressed = false;
   bool _hovered = false;
 
+  void _onAnimTick() {
+    final anim = _curvedAnim;
+    if (anim != null) {
+      _scale.value = _scaleTween.evaluate(anim);
+    }
+  }
+
+  void _animateToTarget() {
+    final targetScale = _pressed
+        ? widget.pressScale
+        : (_hovered ? widget.hoverScale : 1.0);
+    if (!mounted) return;
+    final reduced = AppMotion.isReduced(context);
+    final duration = AppMotion.duration(AppMotion.instant, context);
+    if (reduced || duration <= Duration.zero) {
+      _controller?.stop();
+      _scale.value = 1.0;
+      return;
+    }
+
+    if (_controller == null) {
+      if ((targetScale - 1.0).abs() < 1e-4) {
+        return;
+      }
+      _controller = AnimationController(vsync: this)..addListener(_onAnimTick);
+    }
+
+    final begin = _scale.value;
+    if ((begin - targetScale).abs() < 1e-4) {
+      return;
+    }
+    _scaleTween = Tween<double>(begin: begin, end: targetScale);
+    _controller!.duration = duration;
+    _curvedAnim?.dispose();
+    _curvedAnim = CurvedAnimation(
+      parent: _controller!,
+      curve: _pressed ? AppMotion.exitCurve : AppMotion.fluidCurve,
+    );
+    _controller!.forward(from: 0.0);
+  }
+
   void _setPressed(bool value) {
     if (_pressed == value) return;
-    setState(() => _pressed = value);
+    _pressed = value;
+    _animateToTarget();
   }
 
   void _setHovered(bool value) {
     if (_hovered == value) return;
-    setState(() => _hovered = value);
+    _hovered = value;
+    if (!_pressed) {
+      _animateToTarget();
+    }
+  }
+
+  @override
+  void dispose() {
+    _curvedAnim?.dispose();
+    _controller?.dispose();
+    _scale.dispose();
+    super.dispose();
   }
 
   @override
@@ -322,26 +380,25 @@ class _FluidCardFeedbackState extends State<FluidCardFeedback> {
       return widget.child;
     }
 
-    final targetScale = _pressed
-        ? widget.pressScale
-        : (_hovered ? widget.hoverScale : 1.0);
-
     return MouseRegion(
       opaque: false,
-      onEnter: (_) => _setHovered(true),
+      onEnter: (_) {
+        if (Scrollable.recommendDeferredLoadingForContext(context)) {
+          return;
+        }
+        _setHovered(true);
+      },
       onExit: (_) => _setHovered(false),
       child: Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: (_) => _setPressed(true),
         onPointerUp: (_) => _setPressed(false),
         onPointerCancel: (_) => _setPressed(false),
-        child: RepaintBoundary(
-          child: AnimatedScale(
-            scale: targetScale,
-            duration: AppMotion.duration(AppMotion.instant, context),
-            curve: _pressed ? AppMotion.exitCurve : AppMotion.fluidCurve,
-            child: widget.child,
-          ),
+        child: ValueListenableBuilder<double>(
+          valueListenable: _scale,
+          builder: (context, value, child) =>
+              Transform.scale(scale: value, child: child),
+          child: widget.child,
         ),
       ),
     );
@@ -372,35 +429,108 @@ class FluidStaggerItem extends StatefulWidget {
   State<FluidStaggerItem> createState() => _FluidStaggerItemState();
 }
 
-class _FluidStaggerItemState extends State<FluidStaggerItem>
-    with SingleTickerProviderStateMixin {
+class _FluidStaggerItemState extends State<FluidStaggerItem> {
   static const int _maxTrackedGenerations = 64;
-  static final LinkedHashMap<int, int> _playedMasks = LinkedHashMap<int, int>();
+  static final LinkedHashMap<int, int> _playedMasks =
+      LinkedHashMap<int, int>();
 
-  late final AnimationController _controller;
-  CurvedAnimation? _curvedAnim;
-  late Animation<double> _itemAnimation;
-  bool _shouldAnimate = false;
-  bool _initialized = false;
+  late bool _bypass;
 
-  bool get _eligible =>
-      widget.index >= 0 &&
-      widget.index < widget.maxAnimatedCount &&
-      widget.index < 30;
+  static bool _isEligible(int index, int generation, int maxAnimatedCount) =>
+      generation != 0 &&
+      index >= 0 &&
+      index < maxAnimatedCount &&
+      index < 30;
 
-  bool _claimAnimationSlot() {
-    if (!_eligible || widget.generation == 0) {
+  static bool _hasPlayed(int generation, int index) {
+    final mask = _playedMasks[generation];
+    return mask != null && (mask & (1 << index)) != 0;
+  }
+
+  static bool _claimSlot(int generation, int index, int maxAnimatedCount) {
+    if (!_isEligible(index, generation, maxAnimatedCount)) {
       return false;
     }
-    final mask = _playedMasks.remove(widget.generation) ?? 0;
-    final bit = 1 << widget.index;
+    final mask = _playedMasks.remove(generation) ?? 0;
+    final bit = 1 << index;
     final alreadyPlayed = (mask & bit) != 0;
-    _playedMasks[widget.generation] = mask | bit;
+    _playedMasks[generation] = mask | bit;
     while (_playedMasks.length > _maxTrackedGenerations) {
       _playedMasks.remove(_playedMasks.keys.first);
     }
     return !alreadyPlayed;
   }
+
+  bool _computeBypass() {
+    if (!_isEligible(widget.index, widget.generation, widget.maxAnimatedCount) ||
+        AppMotion.isDisabled()) {
+      return true;
+    }
+    return _hasPlayed(widget.generation, widget.index);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _bypass = _computeBypass();
+  }
+
+  @override
+  void didUpdateWidget(covariant FluidStaggerItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.generation != oldWidget.generation ||
+        widget.index != oldWidget.index) {
+      _bypass = _computeBypass();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_bypass || AppMotion.isDisabled(context)) {
+      return widget.child;
+    }
+    return _FluidStaggerRunner(
+      index: widget.index,
+      generation: widget.generation,
+      maxAnimatedCount: widget.maxAnimatedCount,
+      staggerStepMs: widget.staggerStepMs,
+      duration: widget.duration,
+      beginOffset: widget.beginOffset,
+      child: widget.child,
+    );
+  }
+}
+
+class _FluidStaggerRunner extends StatefulWidget {
+  const _FluidStaggerRunner({
+    required this.index,
+    required this.generation,
+    required this.maxAnimatedCount,
+    required this.staggerStepMs,
+    required this.duration,
+    required this.beginOffset,
+    required this.child,
+  });
+
+  final int index;
+  final int generation;
+  final int maxAnimatedCount;
+  final int staggerStepMs;
+  final Duration? duration;
+  final Offset beginOffset;
+  final Widget child;
+
+  @override
+  State<_FluidStaggerRunner> createState() => _FluidStaggerRunnerState();
+}
+
+class _FluidStaggerRunnerState extends State<_FluidStaggerRunner>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  CurvedAnimation? _curvedAnim;
+  late Animation<double> _itemAnimation;
+  bool _shouldAnimate = false;
+  bool _initialized = false;
 
   @override
   void initState() {
@@ -414,7 +544,12 @@ class _FluidStaggerItemState extends State<FluidStaggerItem>
     super.didChangeDependencies();
     if (!_initialized) {
       _initialized = true;
-      if (AppMotion.isDisabled(context) || !_claimAnimationSlot()) {
+      final claimed = _FluidStaggerItemState._claimSlot(
+        widget.generation,
+        widget.index,
+        widget.maxAnimatedCount,
+      );
+      if (AppMotion.isDisabled(context) || !claimed) {
         _shouldAnimate = false;
         _controller.value = 1.0;
         _curvedAnim?.dispose();
@@ -428,11 +563,16 @@ class _FluidStaggerItemState extends State<FluidStaggerItem>
   }
 
   @override
-  void didUpdateWidget(covariant FluidStaggerItem oldWidget) {
+  void didUpdateWidget(covariant _FluidStaggerRunner oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.generation != oldWidget.generation ||
         widget.index != oldWidget.index) {
-      if (AppMotion.isDisabled(context) || !_claimAnimationSlot()) {
+      final claimed = _FluidStaggerItemState._claimSlot(
+        widget.generation,
+        widget.index,
+        widget.maxAnimatedCount,
+      );
+      if (AppMotion.isDisabled(context) || !claimed) {
         _shouldAnimate = false;
         _controller.value = 1.0;
         _curvedAnim?.dispose();
@@ -517,7 +657,7 @@ class _FluidStaggerItemState extends State<FluidStaggerItem>
   }
 }
 
-class FluidDismissibleWrap extends StatefulWidget {
+class FluidDismissibleWrap extends StatelessWidget {
   const FluidDismissibleWrap({
     super.key,
     required this.isDismissed,
@@ -534,10 +674,37 @@ class FluidDismissibleWrap extends StatefulWidget {
   final Duration? duration;
 
   @override
-  State<FluidDismissibleWrap> createState() => _FluidDismissibleWrapState();
+  Widget build(BuildContext context) {
+    if (!isDismissed) {
+      return child;
+    }
+    return _FluidDismissAnimator(
+      axis: axis,
+      duration: duration,
+      onDismissed: onDismissed,
+      child: child,
+    );
+  }
 }
 
-class _FluidDismissibleWrapState extends State<FluidDismissibleWrap>
+class _FluidDismissAnimator extends StatefulWidget {
+  const _FluidDismissAnimator({
+    required this.child,
+    required this.onDismissed,
+    required this.axis,
+    required this.duration,
+  });
+
+  final Widget child;
+  final VoidCallback? onDismissed;
+  final Axis axis;
+  final Duration? duration;
+
+  @override
+  State<_FluidDismissAnimator> createState() => _FluidDismissAnimatorState();
+}
+
+class _FluidDismissAnimatorState extends State<_FluidDismissAnimator>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   CurvedAnimation? _sizeCurveAnim;
@@ -545,18 +712,17 @@ class _FluidDismissibleWrapState extends State<FluidDismissibleWrap>
   late Animation<double> _sizeCurve;
   late Animation<double> _opacityCurve;
   bool _reported = false;
+  bool _started = false;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      value: widget.isDismissed ? 0.0 : 1.0,
+      value: 1.0,
     );
     _controller.addStatusListener((status) {
-      if (status == AnimationStatus.dismissed &&
-          widget.isDismissed &&
-          !_reported) {
+      if (status == AnimationStatus.dismissed && !_reported) {
         _reported = true;
         widget.onDismissed?.call();
       }
@@ -569,25 +735,9 @@ class _FluidDismissibleWrapState extends State<FluidDismissibleWrap>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _syncCurves();
-    if (widget.isDismissed) {
+    if (!_started) {
+      _started = true;
       _triggerDismiss();
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant FluidDismissibleWrap oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _syncCurves();
-    if (widget.isDismissed && !oldWidget.isDismissed) {
-      _reported = false;
-      _triggerDismiss();
-    } else if (!widget.isDismissed && oldWidget.isDismissed) {
-      _reported = false;
-      if (AppMotion.isDisabled(context)) {
-        _controller.value = 1.0;
-      } else {
-        _controller.forward();
-      }
     }
   }
 
@@ -607,7 +757,11 @@ class _FluidDismissibleWrapState extends State<FluidDismissibleWrap>
     _opacityCurveAnim?.dispose();
     _opacityCurveAnim = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.35, 1.0, curve: Curves.easeOut),
+      curve: Interval(
+        0.35,
+        1.0,
+        curve: AppMotion.curve(AppMotion.collapseCurve, context),
+      ),
     );
     _opacityCurve = _opacityCurveAnim!;
   }
@@ -618,14 +772,14 @@ class _FluidDismissibleWrapState extends State<FluidDismissibleWrap>
       if (!_reported) {
         _reported = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && widget.isDismissed) {
+          if (mounted) {
             widget.onDismissed?.call();
           }
         });
       }
       return;
     }
-    _controller.reverse();
+    _controller.reverse(from: 1.0);
   }
 
   @override
@@ -639,7 +793,7 @@ class _FluidDismissibleWrapState extends State<FluidDismissibleWrap>
   @override
   Widget build(BuildContext context) {
     if (AppMotion.isDisabled(context)) {
-      return widget.isDismissed ? const SizedBox.shrink() : widget.child;
+      return const SizedBox.shrink();
     }
     return SizeTransition(
       axis: widget.axis,

@@ -89,23 +89,22 @@ mixin CommonSlideMixin<T extends CommonSlidePage> on State<T>, TickerProvider {
       return LayoutBuilder(
         builder: (context, constraints) {
           _maxWidth = constraints.maxWidth;
-          return AnimatedBuilder(
-            animation: _animController,
-            builder: (context, child) {
-              final t = _animController.value.clamp(0.0, 1.0);
-              if (t == 0.0) {
-                return child!;
-              }
-              final dx = (_isRTL ? -1.0 : 1.0) * t * _maxWidth;
-              return Transform.translate(
-                offset: Offset(dx, 0),
-                child: Opacity(
-                  opacity: (1.0 - 0.35 * t).clamp(0.0, 1.0),
+          return FadeTransition(
+            opacity: _animController.drive(
+              Tween<double>(begin: 1.0, end: 0.65),
+            ),
+            child: AnimatedBuilder(
+              animation: _animController,
+              builder: (context, child) {
+                final t = _animController.value.clamp(0.0, 1.0);
+                final dx = (_isRTL ? -1.0 : 1.0) * t * _maxWidth;
+                return Transform.translate(
+                  offset: Offset(dx, 0),
                   child: child,
-                ),
-              );
-            },
-            child: buildPage(),
+                );
+              },
+              child: buildPage(),
+            ),
           );
         },
       );
